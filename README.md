@@ -8,11 +8,27 @@ It will have three connected experiences:
 - **Detective Mysteries:** original fictional cases with suspects, evidence, timelines, and a final accusation.
 - **Mystery Lab:** create puzzles, check them for contradictions, and confirm they have exactly one solution.
 
-> **Status: Phase 1 (Foundation).** The project structure, configuration, database connection, migrations, health check, tests, and CI are in place. The solver and gameplay features are not built yet; see [Roadmap](#roadmap).
+> **Status: Phase 2 (Core solver).** The foundation (Phase 1) and the standalone constraint solver (Phase 2) are in place. The gameplay screens (Arena, Cases, Lab) are not built yet; see [Roadmap](#roadmap).
 
 ---
 
-## What works now (Phase 1)
+## What works now
+
+### Phase 2: constraint solver (`backend/solver/`)
+
+- A **standalone Python package** with no web, database, or AI imports. It validates puzzle definitions and solves them with constraint propagation plus backtracking (minimum-remaining-values heuristic).
+- **Constraint types:** `same`, `different`, `fixed`, `excluded`, `all_different`, ordering (`before`, `after`, `adjacent`, `offset`), and truth-and-lie (`claim` with not/and/or/iff, and `truth_count`).
+- **Statuses:**
+  - `INCONSISTENT` / `UNIQUE`: proven by an exhaustive search.
+  - `MULTIPLE`: two verified solutions found.
+  - `UNVERIFIED`: a node or time limit stopped the search before the answer was proven. Uniqueness is never claimed without proof.
+- **Independent verification:** every solution is checked against the puzzle definition by separate code before it is returned.
+- **Deduction trace and hints:** the trace separates forced deductions from search guesses, and hints only ever use forced deductions.
+- **Five example puzzles** with outcomes checked by tests: `python -m solver.examples`.
+- Full details are in [`backend/solver/README.md`](backend/solver/README.md).
+
+### Phase 1: foundation
+
 
 - A **FastAPI backend** with environment-based configuration, consistent JSON error responses, and `GET /api/health`.
   - The health endpoint opens a real database connection and reports the current migration version.
@@ -34,7 +50,7 @@ Browser ──► Vite dev server (localhost:5173) ──/api proxy──► Fas
 
 - In **development**, the browser only talks to the Vite dev server. Vite forwards `/api/*` to FastAPI, so no CORS setup is needed locally.
 - In **production**, the frontend is built into static files and calls the API at `VITE_API_BASE_URL`. FastAPI only allows the origins listed in `CORS_ORIGINS`.
-- The solver (Phase 2) will be a separate, pure Python package with no web or database code, so it can be tested on its own.
+- The solver (`backend/solver/`) is a separate, pure Python package with no web or database code, so it can be tested on its own. Later phases call it from FastAPI routes.
 
 ### Repository layout
 
@@ -52,9 +68,18 @@ backend/
     models/              # ORM models (app_metadata for now)
     schemas/             # Pydantic response models
     services/health.py   # the database check itself
+  solver/                # standalone constraint solver (see solver/README.md)
+    model.py             # puzzle, category, constraint, and claim definitions
+    validation.py        # definition checks -> ValidationIssue list
+    propagators.py       # one propagator per constraint type (registry)
+    atoms.py, claims.py  # same/different/ordering relations; truth-and-lie logic
+    search.py            # propagation loop, MRV backtracking, statuses, limits
+    verify.py            # independent solution checker
+    hints.py             # hints from forced deductions only
+    examples.py          # verified example puzzles
   alembic/               # migration environment and versions/
   scripts/setup_local_db.sql  # one-time local database + role setup
-  tests/                 # api/, db/, and config tests
+  tests/                 # api/, db/, config, and solver/ tests
   alembic.ini
   pyproject.toml         # dependencies and pytest settings
   requirements.lock.txt  # exact, tested dependency versions
@@ -198,7 +223,11 @@ Then open **http://localhost:5173**. The "System status" panel shows the live re
 ```powershell
 .\.venv\Scripts\python -m pytest            # all tests
 .\.venv\Scripts\python -m pytest -m "not integration"   # skip tests that need PostgreSQL
+.\.venv\Scripts\python -m pytest tests/solver           # solver tests only
+.\.venv\Scripts\python -m solver.examples               # run the example puzzles
 ```
+
+- **Solver tests** need no database or server. They include a comparison with an independent brute-force solver on 250 seeded random puzzles. On the development machine, the 518 solver tests took about 30 seconds and the full backend suite about 40 seconds. A busy machine is slower.
 
 - Unit tests never touch your databases. The healthy case uses an in-memory SQLite engine; the unavailable case points at a closed port.
 - **Integration tests** run real migrations against PostgreSQL. They run when `TEST_DB_NAME` (in `backend/.env`) or `TEST_DATABASE_URL` is set, and show as *skipped* otherwise. Once configured, they **fail** if the test database can't be reached, so a broken setup is never hidden. They upgrade, check, and then downgrade the **test** database only.
@@ -243,11 +272,10 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 
 Planned but **not yet implemented**:
 
-- **Phase 2:** core constraint solver. Propagation, backtracking with MRV, solution counting (zero / one / many / unverified), contradiction detection, and deduction traces.
 - **Phase 3:** Logic Puzzle Arena. Interactive grid, clues, notes, answer checking, solver-backed hints.
 - **Phase 4:** Detective Mysteries. Structured cases, evidence board, timelines, accusation checking.
 - **Phase 5:** Mystery Lab. Puzzle editor, consistency checks, uniqueness validation, generation.
 - **Phase 6:** user accounts, saved progress, settings, optional AI assistance. The solver's results always take priority.
 - **Phase 7:** end-to-end tests, security review, deployment (Render + Neon candidates), public demo.
 
-No authentication, puzzle data, or AI features exist yet.
+Phase 1 (foundation) and Phase 2 (solver) are done. No gameplay UI, stored puzzle data, authentication, or AI features exist yet.
