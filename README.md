@@ -8,11 +8,21 @@ It will have three connected experiences:
 - **Detective Mysteries:** original fictional cases with suspects, evidence, timelines, and a final accusation.
 - **Mystery Lab:** create puzzles, check them for contradictions, and confirm they have exactly one solution.
 
-> **Status: Phase 4 (Detective Mysteries).** The foundation, the constraint solver, the Logic Puzzle Arena, and Detective Mysteries are in place. The Mystery Lab is not built yet; see [Roadmap](#roadmap).
+> **Status: Phase 5 (Mystery Lab).** All three experiences are in place: the Logic Puzzle Arena, Detective Mysteries, and the Mystery Lab for authoring puzzles. Accounts, AI assistance, and deployment come next; see [Roadmap](#roadmap).
 
 ---
 
 ## What works now
+
+### Phase 5: Mystery Lab (`/lab`)
+
+- **Author puzzles:** build them from categories, items, and clues. Each clue holds one or more formal constraints, chosen with form controls; every constraint type the solver supports is available, including a statement builder for truth-and-lie puzzles.
+- **Validate with the real solver** on the server, with bounded limits. The report shows definition problems, the status (**INCONSISTENT / UNIQUE / MULTIPLE / UNVERIFIED**), whether the result is proven, search statistics, contradictions, ambiguous items, and (author-only) the verified solution.
+- **Preview** a draft exactly as the Arena would show it.
+- **Publish safely:** the server re-validates on every publish, and only a proven-UNIQUE puzzle becomes a **new version**. Published versions are never modified, and a failed publish writes nothing.
+- **Generate candidate puzzles:** plant an answer, add true clues until the puzzle is unique, then remove clues one at a time, re-checking uniqueness after each removal. The result is a draft, not a published puzzle.
+- **Access:** there are no accounts yet. Each draft has a private edit key kept in the browser, and the Lab is off in production unless `LAB_ENABLED=true`.
+- **Details:** see [`docs/mystery-lab.md`](docs/mystery-lab.md).
 
 ### Phase 4: Detective Mysteries (`/cases`)
 
@@ -83,7 +93,7 @@ backend/
     core/logging.py
     db/base.py           # SQLAlchemy Base with naming conventions
     db/session.py        # engine, per-request sessions (always closed)
-    models/              # ORM models: app_metadata, puzzles, puzzle_versions, puzzle_attempts, cases, case_versions
+    models/              # ORM models: app_metadata, puzzles, puzzle_versions, puzzle_attempts, cases, case_versions, lab_drafts
     content/             # seed content: Arena puzzles and detective cases
     schemas/             # Pydantic response models
     services/health.py   # the database check itself
@@ -91,6 +101,8 @@ backend/
     services/publishing.py  # validate, solve, and publish puzzles (UNIQUE only)
     services/cases.py    # detective cases: loading, accusations, hints
     services/case_publishing.py  # dossier integrity checks + case publishing
+    services/lab.py      # Mystery Lab: drafts, validation, preview, publishing
+    services/lab_generator.py  # solver-verified puzzle generation
     seed.py              # python -m app.seed
   solver/                # standalone constraint solver (see solver/README.md)
     model.py             # puzzle, category, constraint, and claim definitions
@@ -116,6 +128,7 @@ frontend/
     features/status/     # system status panel and its hook and tests
     features/arena/      # Arena list, puzzle page, grid, progress storage, and tests
     features/cases/      # case list, investigation workspace, model, and tests
+    features/lab/        # Lab landing page, draft editor, constraint editor, and tests
     pages/               # route pages
     test/                # test setup and helpers
   vite.config.ts         # dev proxy and Vitest config
@@ -193,6 +206,7 @@ code .env                      # set DB_PASSWORD to the app role password
 | `DATABASE_URL` | Optional full URL for hosted databases (e.g. Neon). Takes priority over the `DB_*` values. `postgres://` and `postgresql://` URLs are both accepted. |
 | `TEST_DB_NAME` | Disposable database for integration tests, using the same credentials. The name **must end in `_test`**; the tests refuse to run otherwise because they empty it. |
 | `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API. `*` is rejected in production. |
+| `LAB_ENABLED` | Turns the Mystery Lab on or off. When unset, it's on except in production. There are no accounts yet, so keep it off on public deployments. |
 | `APP_ENV` | `development`, `test`, or `production`. Production disables `/api/docs`. |
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, or `ERROR`. |
 
@@ -206,7 +220,7 @@ From `backend/`:
 
 ```powershell
 .\.venv\Scripts\alembic upgrade head     # create or upgrade tables in a fresh or existing database
-.\.venv\Scripts\alembic current          # show the database's migration version (expect: 0003 (head))
+.\.venv\Scripts\alembic current          # show the database's migration version (expect: 0004 (head))
 .\.venv\Scripts\alembic history          # list all migrations
 .\.venv\Scripts\alembic upgrade head --sql   # preview the SQL without running it
 ```
@@ -217,6 +231,7 @@ Migrations:
 - `0001` creates the `app_metadata` marker.
 - `0002` adds the Arena tables (`puzzles`, `puzzle_versions`, `puzzle_attempts`).
 - `0003` adds detective cases (`cases`, `case_versions`, and `puzzles.kind`).
+- `0004` adds Mystery Lab drafts (`lab_drafts`).
 
 ### 4b. Seed the Arena puzzles and detective cases
 
@@ -255,6 +270,7 @@ Then open **http://localhost:5173**.
 - The "System status" panel shows the live result of `GET /api/health`.
 - **Arena** in the header (or **http://localhost:5173/arena**) lists the playable puzzles.
 - **Cases** (or **http://localhost:5173/cases**) lists the detective cases.
+- **Lab** (or **http://localhost:5173/lab**) opens the puzzle-authoring workspace.
 
 | URL | What |
 |---|---|
@@ -274,6 +290,7 @@ Then open **http://localhost:5173**.
 .\.venv\Scripts\python -m pytest tests/solver           # solver tests only
 .\.venv\Scripts\python -m pytest tests/arena            # Arena API, seeding, and contract tests (need the test DB)
 .\.venv\Scripts\python -m pytest tests/cases            # Detective Mysteries API, publishing, and contract tests (need the test DB)
+.\.venv\Scripts\python -m pytest tests/lab              # Mystery Lab drafts, validation, publishing, generator (need the test DB)
 .\.venv\Scripts\python -m solver.examples               # run the example puzzles
 ```
 
@@ -306,6 +323,8 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 | Status panel: **"API unreachable"** | The backend isn't running. Start Terminal 1. Check http://localhost:8000/api/health directly. |
 | Status panel: **"Database unavailable"** (HTTP 503) | PostgreSQL is stopped or `backend/.env` is wrong. Check the service with `Get-Service postgresql*`, check credentials in `.env`, and look at the backend terminal log, which names the error type. |
 | Status panel: Migration **"Not applied"** | Run `.\.venv\Scripts\alembic upgrade head` in `backend/`. |
+| Lab says **"This browser does not hold the edit key"** | Drafts can only be opened in the browser that created them (the key is in this site's local storage). Create a new draft, or open the original browser. |
+| `/api/lab/...` returns **404** in production | The Lab is off in production unless `LAB_ENABLED=true`. |
 | Cases page says **"No cases have been published yet"** | Run `.\.venv\Scripts\alembic upgrade head`, then `.\.venv\Scripts\python -m app.seed` in `backend/`. |
 | Arena says **"No puzzles have been published yet"** | Run `.\.venv\Scripts\alembic upgrade head`, then `.\.venv\Scripts\python -m app.seed` in `backend/`. |
 | Arena puzzle says it **"has been updated since you opened it"** | The puzzle was re-seeded with new content. Click **Reload puzzle**. Progress for the old version stays in the browser under that version. |
@@ -325,8 +344,7 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 
 Planned but **not yet implemented**:
 
-- **Phase 5:** Mystery Lab. Puzzle editor, consistency checks, uniqueness validation, generation.
 - **Phase 6:** user accounts, saved progress, settings, optional AI assistance. The solver's results always take priority.
 - **Phase 7:** end-to-end tests, security review, deployment (Render + Neon candidates), public demo.
 
-Phases 1–4 (foundation, solver, Logic Puzzle Arena, Detective Mysteries) are done. The Mystery Lab, accounts, and AI features do not exist yet.
+Phases 1–5 (foundation, solver, Logic Puzzle Arena, Detective Mysteries, Mystery Lab) are done. Accounts, AI features, and deployment do not exist yet.

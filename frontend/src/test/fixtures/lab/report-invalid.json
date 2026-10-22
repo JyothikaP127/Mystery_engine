@@ -1,0 +1,25 @@
+{
+  "draft_id": "ea5172ed-b69a-498d-95ad-53f35a854a8a",
+  "revision": 1,
+  "checked_at": "2026-10-22T22:48:21.225465Z",
+  "definition_valid": false,
+  "issues": [
+    {
+      "path": "clues[0].constraints[0].b",
+      "code": "unknown_entity",
+      "message": "Unknown entity 'cat'.",
+      "clue_id": "clue-c1"
+    },
+    {
+      "path": "clues[2].constraints[0].a",
+      "code": "unknown_entity",
+      "message": "Unknown entity 'cat'.",
+      "clue_id": "clue-c3"
+    }
+  ],
+  "solver": null,
+  "publish_blockers": [
+    "Fix the 2 problem(s) in the definition first."
+  ],
+  "eligible_to_publish": false
+}

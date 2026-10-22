@@ -1,0 +1,127 @@
+{
+  "id": "50d92995-6897-44a5-a6b8-1ad49b6a6c01",
+  "revision": 1,
+  "origin": "blank",
+  "content": {
+    "title": "The Garden Party",
+    "slug": "garden-draft",
+    "summary": "A test puzzle.",
+    "instructions": "Solve it.",
+    "difficulty": "easy",
+    "puzzle_type": "grid",
+    "categories": [
+      {
+        "id": "person",
+        "name": "Person",
+        "ordered": false,
+        "entities": [
+          {
+            "id": "alice",
+            "name": "Alice"
+          },
+          {
+            "id": "bob",
+            "name": "Bob"
+          },
+          {
+            "id": "cara",
+            "name": "Cara"
+          }
+        ]
+      },
+      {
+        "id": "pet",
+        "name": "Pet",
+        "ordered": false,
+        "entities": [
+          {
+            "id": "cat",
+            "name": "Cat"
+          },
+          {
+            "id": "dog",
+            "name": "Dog"
+          },
+          {
+            "id": "fish",
+            "name": "Fish"
+          }
+        ]
+      },
+      {
+        "id": "drink",
+        "name": "Drink",
+        "ordered": false,
+        "entities": [
+          {
+            "id": "tea",
+            "name": "Tea"
+          },
+          {
+            "id": "coffee",
+            "name": "Coffee"
+          },
+          {
+            "id": "juice",
+            "name": "Juice"
+          }
+        ]
+      }
+    ],
+    "clues": [
+      {
+        "id": "clue-c1",
+        "text": "Alice is allergic to cats.",
+        "constraints": [
+          {
+            "id": "c1",
+            "type": "different",
+            "a": "alice",
+            "b": "cat"
+          }
+        ]
+      },
+      {
+        "id": "clue-c2",
+        "text": "Bob feeds his fish every morning.",
+        "constraints": [
+          {
+            "id": "c2",
+            "type": "same",
+            "a": "bob",
+            "b": "fish"
+          }
+        ]
+      },
+      {
+        "id": "clue-c3",
+        "text": "The cat owner drinks tea.",
+        "constraints": [
+          {
+            "id": "c3",
+            "type": "same",
+            "a": "cat",
+            "b": "tea"
+          }
+        ]
+      },
+      {
+        "id": "clue-c4",
+        "text": "Alice never drinks juice.",
+        "constraints": [
+          {
+            "id": "c4",
+            "type": "different",
+            "a": "alice",
+            "b": "juice"
+          }
+        ]
+      }
+    ]
+  },
+  "validation": null,
+  "published_slug": null,
+  "published_version": null,
+  "based_on_slug": null,
+  "updated_at": "2026-10-23T04:18:21.071230+05:30"
+}

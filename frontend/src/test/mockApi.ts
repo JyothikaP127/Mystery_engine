@@ -4,6 +4,7 @@ export interface RecordedRequest {
   method: string;
   url: string;
   body: unknown;
+  headers: Record<string, string>;
 }
 
 type Handler = (request: RecordedRequest) => Response | Promise<Response> | Error;
@@ -26,7 +27,12 @@ export function mockApi(routes: Record<string, Handler | Handler[]>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input.toString();
     const method = init?.method ?? "GET";
-    const request = { method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined };
+    const request = {
+      method,
+      url,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      headers: { ...(init?.headers as Record<string, string> | undefined) },
+    };
     requests.push(request);
     const queue = queues.get(`${method} ${url}`);
     if (!queue || queue.length === 0) throw new Error(`Unexpected request: ${method} ${url}`);

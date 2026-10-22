@@ -1,0 +1,32 @@
+{
+  "draft_id": "09b14a98-7c39-4831-91b6-9fbc948fb281",
+  "revision": 1,
+  "checked_at": "2026-10-22T22:48:21.197555Z",
+  "definition_valid": true,
+  "issues": [],
+  "solver": {
+    "status": "UNVERIFIED",
+    "exhaustive": false,
+    "proven": false,
+    "solutions_found": 0,
+    "proven_solution_count": null,
+    "stop_reason": "node_limit",
+    "nodes": 2,
+    "elapsed_ms": 0.0,
+    "forced_deductions": 0,
+    "limits": {
+      "max_nodes": 1,
+      "max_time_ms": 5000,
+      "max_solutions": 2
+    },
+    "contradiction": null,
+    "contradiction_clue_ids": [],
+    "ambiguities": [],
+    "solution": null,
+    "solution_verified": null
+  },
+  "publish_blockers": [
+    "The solver could not finish checking within its limits, so uniqueness is not proven. Simplify the puzzle or add clues that narrow it down."
+  ],
+  "eligible_to_publish": false
+}

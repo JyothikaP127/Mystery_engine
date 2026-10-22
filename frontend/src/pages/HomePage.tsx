@@ -21,7 +21,8 @@ const experiences: { code: string; title: string; body: string; phase?: string; 
     code: "C",
     title: "Mystery Lab",
     body: "Write your own puzzles, check them for contradictions, and confirm that there is exactly one solution.",
-    phase: "Phase 5",
+    href: "/lab",
+    linkLabel: "Open the Lab →",
   },
 ];
 

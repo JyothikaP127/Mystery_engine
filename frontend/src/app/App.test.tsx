@@ -14,11 +14,12 @@ describe("App shell", () => {
     for (const name of ["Logic Puzzle Arena", "Detective Mysteries", "Mystery Lab"]) {
       expect(screen.getByRole("heading", { level: 3, name })).toBeInTheDocument();
     }
-    // The Arena and Detective Mysteries are available; the Lab is labelled as planned.
+    // All three experiences are available from the home page.
     expect(screen.getByRole("link", { name: "Open the Arena →" })).toHaveAttribute("href", "/arena");
     expect(screen.getByRole("link", { name: "Open the case files →" })).toHaveAttribute("href", "/cases");
-    expect(screen.getAllByText(/Coming in Phase/)).toHaveLength(1);
-    expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent("HomeArenaCases");
+    expect(screen.getByRole("link", { name: "Open the Lab →" })).toHaveAttribute("href", "/lab");
+    expect(screen.queryByText(/Coming in Phase/)).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent("HomeArenaCasesLab");
     expect(await screen.findByText("All systems operational")).toBeInTheDocument();
   });
 

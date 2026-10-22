@@ -1,0 +1,49 @@
+{
+  "draft_id": "e15106d4-00f6-48eb-998c-5a3570151092",
+  "revision": 1,
+  "checked_at": "2026-10-22T22:48:21.141279Z",
+  "definition_valid": true,
+  "issues": [],
+  "solver": {
+    "status": "MULTIPLE",
+    "exhaustive": false,
+    "proven": true,
+    "solutions_found": 2,
+    "proven_solution_count": null,
+    "stop_reason": "solution_limit",
+    "nodes": 3,
+    "elapsed_ms": 0.0,
+    "forced_deductions": 1,
+    "limits": {
+      "max_nodes": 200000,
+      "max_time_ms": 5000,
+      "max_solutions": 2
+    },
+    "contradiction": null,
+    "contradiction_clue_ids": [],
+    "ambiguities": [
+      {
+        "entity": "dog",
+        "entity_name": "Dog",
+        "rows": [
+          "Alice",
+          "Cara"
+        ]
+      },
+      {
+        "entity": "fish",
+        "entity_name": "Fish",
+        "rows": [
+          "Cara",
+          "Alice"
+        ]
+      }
+    ],
+    "solution": null,
+    "solution_verified": null
+  },
+  "publish_blockers": [
+    "The solver found more than one valid arrangement. Add or tighten clues until only one remains."
+  ],
+  "eligible_to_publish": false
+}

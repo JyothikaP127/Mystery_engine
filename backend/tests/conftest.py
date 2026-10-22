@@ -9,7 +9,7 @@ from app.core.config import ENV_FILE, Settings
 from app.main import create_app
 
 SETTINGS_ENV_VARS = [
-    "APP_ENV", "LOG_LEVEL", "CORS_ORIGINS", "DATABASE_URL",
+    "APP_ENV", "LOG_LEVEL", "CORS_ORIGINS", "DATABASE_URL", "LAB_ENABLED",
     "DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_CONNECT_TIMEOUT",
 ]
 

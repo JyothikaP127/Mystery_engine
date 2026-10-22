@@ -1,0 +1,164 @@
+{
+  "draft": {
+    "id": "8f100afd-c013-4de0-96ef-28f4e613d6c2",
+    "revision": 1,
+    "origin": "generated",
+    "content": {
+      "title": "Generated puzzle 7",
+      "slug": "generated-7",
+      "summary": "",
+      "instructions": "Each guest is paired with exactly one item from every category, and no two guests share an item. Use the clues to work out every pairing.",
+      "difficulty": "easy",
+      "puzzle_type": "grid",
+      "categories": [
+        {
+          "id": "guest",
+          "name": "Guest",
+          "ordered": false,
+          "entities": [
+            {
+              "id": "guest-avery",
+              "name": "Avery"
+            },
+            {
+              "id": "guest-blake",
+              "name": "Blake"
+            },
+            {
+              "id": "guest-casey",
+              "name": "Casey"
+            }
+          ]
+        },
+        {
+          "id": "drink",
+          "name": "Drink",
+          "ordered": false,
+          "entities": [
+            {
+              "id": "drink-tea",
+              "name": "Tea"
+            },
+            {
+              "id": "drink-coffee",
+              "name": "Coffee"
+            },
+            {
+              "id": "drink-juice",
+              "name": "Juice"
+            }
+          ]
+        },
+        {
+          "id": "pet",
+          "name": "Pet",
+          "ordered": false,
+          "entities": [
+            {
+              "id": "pet-cat",
+              "name": "Cat"
+            },
+            {
+              "id": "pet-dog",
+              "name": "Dog"
+            },
+            {
+              "id": "pet-fish",
+              "name": "Fish"
+            }
+          ]
+        }
+      ],
+      "clues": [
+        {
+          "id": "clue-1",
+          "text": "Casey does not go with Fish.",
+          "constraints": [
+            {
+              "id": "k1",
+              "type": "different",
+              "a": "guest-casey",
+              "b": "pet-fish"
+            }
+          ]
+        },
+        {
+          "id": "clue-2",
+          "text": "Coffee does not go with Fish.",
+          "constraints": [
+            {
+              "id": "k2",
+              "type": "different",
+              "a": "drink-coffee",
+              "b": "pet-fish"
+            }
+          ]
+        },
+        {
+          "id": "clue-3",
+          "text": "Avery does not go with Tea.",
+          "constraints": [
+            {
+              "id": "k3",
+              "type": "different",
+              "a": "guest-avery",
+              "b": "drink-tea"
+            }
+          ]
+        },
+        {
+          "id": "clue-4",
+          "text": "Juice does not go with Fish.",
+          "constraints": [
+            {
+              "id": "k4",
+              "type": "different",
+              "a": "drink-juice",
+              "b": "pet-fish"
+            }
+          ]
+        },
+        {
+          "id": "clue-5",
+          "text": "Coffee does not go with Cat.",
+          "constraints": [
+            {
+              "id": "k5",
+              "type": "different",
+              "a": "drink-coffee",
+              "b": "pet-cat"
+            }
+          ]
+        },
+        {
+          "id": "clue-6",
+          "text": "Casey does not go with Coffee.",
+          "constraints": [
+            {
+              "id": "k6",
+              "type": "different",
+              "a": "guest-casey",
+              "b": "drink-coffee"
+            }
+          ]
+        }
+      ]
+    },
+    "validation": null,
+    "published_slug": null,
+    "published_version": null,
+    "based_on_slug": null,
+    "updated_at": "2026-10-23T04:18:21.278546+05:30"
+  },
+  "token": "test-edit-key",
+  "report": {
+    "seed": 7,
+    "attempts": 1,
+    "candidate_clues": 27,
+    "final_clues": 6,
+    "solver_calls": 21,
+    "elapsed_ms": 16.0,
+    "minimal": true,
+    "notes": []
+  }
+}

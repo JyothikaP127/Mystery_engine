@@ -24,7 +24,12 @@ interface ErrorBody {
 /** JSON request helper. Throws ApiError for network errors and non-2xx responses. */
 export async function requestJson<T>(
   path: string,
-  options: { method?: "GET" | "POST"; body?: unknown; signal?: AbortSignal } = {},
+  options: {
+    method?: "GET" | "POST" | "PUT" | "DELETE";
+    body?: unknown;
+    signal?: AbortSignal;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<T> {
   let response: Response;
   try {
@@ -33,6 +38,7 @@ export async function requestJson<T>(
       headers: {
         Accept: "application/json",
         ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...options.headers,
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: options.signal,
@@ -42,6 +48,7 @@ export async function requestJson<T>(
     throw new ApiError(0, "network_error", NETWORK_MESSAGE);
   }
 
+  if (response.status === 204) return undefined as T;
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const err = (payload as ErrorBody | null)?.error;

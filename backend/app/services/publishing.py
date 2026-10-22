@@ -52,6 +52,10 @@ class PuzzleContent:
     definition: dict[str, Any] = field(repr=False)
     # "arena" (listed in the Arena) or "case" (formal logic of a detective case).
     kind: str = "arena"
+    # Optional explicit clues: [{"id", "text", "constraint_ids"}]. When given,
+    # one clue may stand for several constraints (used by the Mystery Lab) and
+    # constraints need no "text" of their own.
+    clue_groups: tuple[dict[str, Any], ...] | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -61,28 +65,66 @@ class PreparedVersion:
     content_hash: str
 
 
-def split_definition(definition: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _pop_statements(constraint: dict[str, Any], required: bool) -> list[dict[str, Any]]:
+    statements = []
+    for st in constraint.get("statements", []):
+        st_text = st.pop("text", None)
+        if required and not st_text:
+            raise PublishError(f"statement {st.get('id')!r} in {constraint['id']!r} has no text")
+        statements.append({"id": st["id"], "speaker": st.get("speaker"), "text": st_text or ""})
+    return statements
+
+
+def split_definition(
+    definition: dict[str, Any], groups: tuple[dict[str, Any], ...] | list[dict[str, Any]] | None = None
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Separate display clues from the formal constraints.
 
-    Each constraint becomes one clue with the same id. For ``truth_count``
-    constraints, the statements' texts and speakers are kept for display.
+    Without ``groups``, each constraint becomes one clue with the same id and
+    must carry its own ``text``. With ``groups``, each group is one clue that
+    stands for the listed constraints; every constraint must belong to exactly
+    one group. For ``truth_count`` constraints, statement texts and speakers
+    are kept for display.
     """
     formal = json.loads(json.dumps(definition))  # deep copy; never mutate the input
+    constraints = formal.get("constraints", [])
     clues: list[dict[str, Any]] = []
-    for constraint in formal.get("constraints", []):
-        text = constraint.pop("text", None)
-        if not text or not str(text).strip():
-            raise PublishError(f"constraint {constraint.get('id')!r} has no clue text for players")
-        clue: dict[str, Any] = {"id": constraint["id"], "text": text, "constraint_ids": [constraint["id"]]}
-        if constraint.get("type") == "truth_count":
-            statements = []
-            for st in constraint.get("statements", []):
-                st_text = st.pop("text", None)
-                if not st_text:
-                    raise PublishError(f"statement {st.get('id')!r} in {constraint['id']!r} has no text")
-                statements.append({"id": st["id"], "speaker": st.get("speaker"), "text": st_text})
+    if groups is None:
+        for constraint in constraints:
+            text = constraint.pop("text", None)
+            if not text or not str(text).strip():
+                raise PublishError(f"constraint {constraint.get('id')!r} has no clue text for players")
+            clue: dict[str, Any] = {"id": constraint["id"], "text": text, "constraint_ids": [constraint["id"]]}
+            if constraint.get("type") == "truth_count":
+                clue["statements"] = _pop_statements(constraint, required=True)
+            clues.append(clue)
+        return formal, clues
+
+    by_id = {c["id"]: c for c in constraints}
+    used: set[str] = set()
+    for group in groups:
+        text = str(group.get("text") or "").strip()
+        if not text:
+            raise PublishError(f"clue {group.get('id')!r} has no text for players")
+        ids = list(group.get("constraint_ids") or [])
+        if not ids:
+            raise PublishError(f"clue {group.get('id')!r} has no formal constraints")
+        statements: list[dict[str, Any]] = []
+        for cid in ids:
+            if cid not in by_id or cid in used:
+                raise PublishError(f"clue {group.get('id')!r} refers to unknown or reused constraint {cid!r}")
+            used.add(cid)
+            if by_id[cid].get("type") == "truth_count":
+                statements += _pop_statements(by_id[cid], required=True)
+        clue = {"id": group["id"], "text": text, "constraint_ids": ids}
+        if statements:
             clue["statements"] = statements
         clues.append(clue)
+    missing = set(by_id) - used
+    if missing:
+        raise PublishError(f"constraints not attached to any clue: {sorted(missing)}")
+    for constraint in constraints:
+        constraint.pop("text", None)
     return formal, clues
 
 
@@ -93,7 +135,7 @@ def prepare(content: PuzzleContent) -> PreparedVersion:
         raise PublishError(f"unknown puzzle type {content.puzzle_type!r}")
     if content.kind not in PUZZLE_KINDS:
         raise PublishError(f"unknown puzzle kind {content.kind!r}")
-    formal, clues = split_definition(content.definition)
+    formal, clues = split_definition(content.definition, content.clue_groups)
     try:
         parsed = parse_puzzle(formal)
     except ValueError as exc:

@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     # Comma-separated list in the environment, e.g. "http://localhost:5173".
     cors_origins: str = "http://localhost:5173"
 
+    # Mystery Lab (puzzle authoring). There are no user accounts yet, so the
+    # Lab is meant for local or trusted use. Unset = enabled except in
+    # production; set LAB_ENABLED=true/false to decide explicitly.
+    lab_enabled: bool | None = None
+
     database_url: SecretStr | None = None
     db_host: str | None = None
     db_port: int = Field(default=5432, ge=1, le=65535)
@@ -72,6 +77,10 @@ class Settings(BaseSettings):
         if self.app_env == "production" and "*" in self.cors_origin_list:
             raise ValueError("CORS_ORIGINS must not contain '*' in production.")
         return self
+
+    @property
+    def lab_active(self) -> bool:
+        return self.lab_enabled if self.lab_enabled is not None else self.app_env != "production"
 
     @property
     def cors_origin_list(self) -> list[str]:
