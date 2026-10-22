@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/* Mystery Engine visual identity: ink-dark case files, aged paper text,
+   brass accents, and an evidence-red warning colour. System fonts only, so
+   the app works offline and loads no third-party resources. */
+@theme {
+  --color-ink: #0e1217;
+  --color-ink-raised: #151b22;
+  --color-paper: #efe8da;
+  --color-paper-muted: #a49d8f;
+  --color-brass: #d1a94a;
+  --color-evidence: #e0705c;
+  --color-verdigris: #7cc29a;
+
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-ink);
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-ink);
+    /* Faint grid, like graph paper on an investigator's desk. */
+    background-image:
+      linear-gradient(rgba(239, 232, 218, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(239, 232, 218, 0.025) 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--color-brass);
+    color: var(--color-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

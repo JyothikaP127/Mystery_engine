@@ -1,0 +1,64 @@
+import { SystemStatus } from "../features/status/SystemStatus";
+
+const experiences = [
+  {
+    code: "A",
+    title: "Logic Puzzle Arena",
+    body: "Grid, ordering, and truth-and-lie puzzles with notes, answer checks, and hints drawn from real deductions.",
+    phase: "Phase 3",
+  },
+  {
+    code: "B",
+    title: "Detective Mysteries",
+    body: "Original cases with suspects, alibis, evidence, and timelines, where every accusation is checked against the facts.",
+    phase: "Phase 4",
+  },
+  {
+    code: "C",
+    title: "Mystery Lab",
+    body: "Write your own puzzles, check them for contradictions, and confirm that there is exactly one solution.",
+    phase: "Phase 5",
+  },
+];
+
+export function HomePage() {
+  return (
+    <div className="mx-auto grid max-w-5xl gap-10 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
+      <div>
+        <p className="font-mono text-xs uppercase tracking-[0.24em] text-brass">Logic · Evidence · Deduction</p>
+        <h1 className="mt-3 font-display text-4xl leading-tight text-paper sm:text-5xl">Mystery Engine</h1>
+        <p className="mt-4 max-w-prose text-base leading-relaxed text-paper-muted sm:text-lg">
+          A home for logic puzzles and detective cases where every clue counts and every solution is proven, not
+          assumed.
+        </p>
+
+        <h2 className="mt-10 font-mono text-xs uppercase tracking-[0.2em] text-paper-muted">In preparation</h2>
+        <ul className="mt-3 space-y-3">
+          {experiences.map((e) => (
+            <li key={e.code} className="flex gap-4 rounded-sm border border-paper/10 bg-ink-raised/50 p-4">
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-brass/40 font-display text-lg text-brass"
+              >
+                {e.code}
+              </span>
+              <div>
+                <div className="flex flex-wrap items-baseline gap-x-3">
+                  <h3 className="font-display text-lg text-paper">{e.title}</h3>
+                  <span className="font-mono text-[0.65rem] uppercase tracking-wider text-paper-muted">
+                    Coming in {e.phase}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm leading-relaxed text-paper-muted">{e.body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="lg:pt-16">
+        <SystemStatus />
+      </div>
+    </div>
+  );
+}
