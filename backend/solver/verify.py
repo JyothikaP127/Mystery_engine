@@ -31,6 +31,9 @@ from solver.validation import parse_puzzle
 class VerificationResult:
     valid: bool
     violations: tuple[str, ...]
+    # Ids of the puzzle constraints the assignment breaks. Empty when the
+    # assignment is structurally invalid (those problems are in violations).
+    failed_constraint_ids: tuple[str, ...] = ()
 
 
 class _Evaluator:
@@ -143,7 +146,6 @@ def check_assignment(puzzle: Puzzle, assignment: Mapping[str, str]) -> Verificat
         return VerificationResult(False, tuple(violations))
 
     evaluator = _Evaluator(puzzle, assignment)
-    for c in puzzle.constraints:
-        if not evaluator.constraint(c):
-            violations.append(f"constraint {c.id} ({c.type}) is not satisfied")
-    return VerificationResult(not violations, tuple(violations))
+    failed = [c.id for c in puzzle.constraints if not evaluator.constraint(c)]
+    violations = [f"constraint {cid} is not satisfied" for cid in failed]
+    return VerificationResult(not violations, tuple(violations), tuple(failed))

@@ -6,6 +6,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
+    "resolveJsonModule": true,
     "types": ["vite/client", "@testing-library/jest-dom/vitest"],
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",

@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
       restoreMocks: true,
+      // Generous: the first render in a file can be slow on a busy machine.
+      testTimeout: 20_000,
       unstubGlobals: true,
       unstubEnvs: true,
     },

@@ -30,6 +30,11 @@ def _alembic_config(database_url: str | None = None) -> Config:
     return config
 
 
+def _head() -> str:
+    """The latest migration revision (what "upgrade head" applies)."""
+    return ScriptDirectory.from_config(_alembic_config()).get_current_head()
+
+
 def test_models_are_registered_on_metadata():
     assert "app_metadata" in Base.metadata.tables
     assert AppMetadata.__table__.c.key.primary_key
@@ -38,7 +43,7 @@ def test_models_are_registered_on_metadata():
 def test_migration_history_is_linear_with_single_head():
     script = ScriptDirectory.from_config(_alembic_config())
     heads = script.get_heads()
-    assert heads == ["0001"]
+    assert heads == ["0002"]
     revisions = list(script.walk_revisions())
     assert revisions[-1].down_revision is None
 
@@ -81,7 +86,7 @@ def test_fresh_database_migrates_and_matches_models(migrated_database):
 
     assert marker.value == "mystery-engine-phase-1"
     assert marker.updated_at is not None
-    assert version == "0001"
+    assert version == _head()
 
 
 @requires_postgres
@@ -94,4 +99,4 @@ def test_health_against_real_postgres(migrated_database):
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["database"]["migration_revision"] == "0001"
+    assert body["database"]["migration_revision"] == _head()

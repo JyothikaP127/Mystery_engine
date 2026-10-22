@@ -1,0 +1,98 @@
+{
+  "slug": "garden-party",
+  "title": "The Garden Party",
+  "summary": "Three guests, three pets, three drinks. Who brought what?",
+  "instructions": "Each guest owns exactly one pet and is drinking exactly one drink, and no two guests share either. Use the clues to place every pet and drink with its guest.",
+  "difficulty": "easy",
+  "puzzle_type": "grid",
+  "version": 1,
+  "verified": "UNIQUE",
+  "grid": {
+    "anchor": "person",
+    "categories": [
+      {
+        "id": "person",
+        "name": "Person",
+        "ordered": false,
+        "entities": [
+          {
+            "id": "alice",
+            "name": "Alice"
+          },
+          {
+            "id": "bob",
+            "name": "Bob"
+          },
+          {
+            "id": "cara",
+            "name": "Cara"
+          }
+        ]
+      },
+      {
+        "id": "pet",
+        "name": "Pet",
+        "ordered": false,
+        "entities": [
+          {
+            "id": "cat",
+            "name": "Cat"
+          },
+          {
+            "id": "dog",
+            "name": "Dog"
+          },
+          {
+            "id": "fish",
+            "name": "Fish"
+          }
+        ]
+      },
+      {
+        "id": "drink",
+        "name": "Drink",
+        "ordered": false,
+        "entities": [
+          {
+            "id": "tea",
+            "name": "Tea"
+          },
+          {
+            "id": "coffee",
+            "name": "Coffee"
+          },
+          {
+            "id": "juice",
+            "name": "Juice"
+          }
+        ]
+      }
+    ]
+  },
+  "clues": [
+    {
+      "id": "c1",
+      "number": 1,
+      "text": "Alice is allergic to cats.",
+      "statements": []
+    },
+    {
+      "id": "c2",
+      "number": 2,
+      "text": "Bob feeds his fish every morning.",
+      "statements": []
+    },
+    {
+      "id": "c3",
+      "number": 3,
+      "text": "The cat owner drinks tea.",
+      "statements": []
+    },
+    {
+      "id": "c4",
+      "number": 4,
+      "text": "Alice never drinks juice.",
+      "statements": []
+    }
+  ]
+}

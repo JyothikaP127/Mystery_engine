@@ -10,9 +10,25 @@ import logging
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
+
+
+class AppError(Exception):
+    """An expected, client-facing error with a stable code.
+
+    ``message`` and ``details`` are sent to the client, so they must never
+    contain private data (solutions, stack traces, connection details).
+    """
+
+    def __init__(self, status_code: int, code: str, message: str, details=None):
+        super().__init__(message)
+        self.status_code = status_code
+        self.code = code
+        self.message = message
+        self.details = details
 
 
 def _error(status_code: int, code: str, message: str, details=None) -> JSONResponse:
@@ -20,6 +36,10 @@ def _error(status_code: int, code: str, message: str, details=None) -> JSONRespo
     if details is not None:
         body["error"]["details"] = details
     return JSONResponse(status_code=status_code, content=body)
+
+
+async def app_error_handler(request: Request, exc: AppError):
+    return _error(exc.status_code, exc.code, exc.message, exc.details)
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
@@ -41,6 +61,17 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 
+async def database_error_handler(request: Request, exc: DBAPIError):
+    # Connection problems are expected operational failures: answer 503 and
+    # keep the driver's message (hosts, users, SQL) in the server log only.
+    if isinstance(exc, OperationalError):
+        logger.warning("Database unavailable on %s %s: %s", request.method, request.url.path, type(exc).__name__)
+        return _error(status.HTTP_503_SERVICE_UNAVAILABLE, "database_unavailable",
+                      "The database is temporarily unavailable. Please try again shortly.")
+    logger.exception("Database error on %s %s", request.method, request.url.path)
+    return _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "internal_error", "An unexpected error occurred.")
+
+
 async def unhandled_exception_handler(request: Request, exc: Exception):
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
     return _error(
@@ -51,6 +82,8 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 
 def register_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(DBAPIError, database_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

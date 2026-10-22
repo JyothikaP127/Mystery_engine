@@ -1,0 +1,166 @@
+"""Turn authored puzzle content into validated, published versions.
+
+Authors write a solver definition whose constraints carry display ``text``.
+Publishing:
+
+1. splits it into a *formal* definition (no display text) and *clues*;
+2. validates the formal definition with the solver;
+3. solves it exhaustively and stores the result;
+4. publishes only if the solver proved the solution ``UNIQUE``.
+
+Everything is idempotent: content is identified by a hash, so re-running the
+seed never duplicates versions, and nothing here touches attempt records.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any, Literal
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models.puzzle import DIFFICULTIES, PUZZLE_TYPES, Puzzle, PuzzleVersion
+from solver import SolverLimits, Status, parse_puzzle, solve
+from solver.model import SCHEMA_VERSION
+
+logger = logging.getLogger(__name__)
+
+# Publishing runs offline (seed/CLI), so it can afford a thorough search.
+PUBLISH_LIMITS = SolverLimits(max_nodes=2_000_000, max_time_ms=60_000, max_trace_entries=0)
+
+
+class PublishError(ValueError):
+    """The content cannot be published (invalid, or not proven unique)."""
+
+
+@dataclass(frozen=True)
+class PuzzleContent:
+    """Authored content for one Arena puzzle."""
+
+    slug: str
+    title: str
+    summary: str
+    instructions: str
+    difficulty: str
+    puzzle_type: str
+    # solver.model.Puzzle JSON; every constraint needs display "text".
+    definition: dict[str, Any] = field(repr=False)
+
+
+@dataclass(frozen=True)
+class PreparedVersion:
+    formal: dict[str, Any]
+    clues: list[dict[str, Any]]
+    content_hash: str
+
+
+def split_definition(definition: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Separate display clues from the formal constraints.
+
+    Each constraint becomes one clue with the same id. For ``truth_count``
+    constraints, the statements' texts and speakers are kept for display.
+    """
+    formal = json.loads(json.dumps(definition))  # deep copy; never mutate the input
+    clues: list[dict[str, Any]] = []
+    for constraint in formal.get("constraints", []):
+        text = constraint.pop("text", None)
+        if not text or not str(text).strip():
+            raise PublishError(f"constraint {constraint.get('id')!r} has no clue text for players")
+        clue: dict[str, Any] = {"id": constraint["id"], "text": text, "constraint_ids": [constraint["id"]]}
+        if constraint.get("type") == "truth_count":
+            statements = []
+            for st in constraint.get("statements", []):
+                st_text = st.pop("text", None)
+                if not st_text:
+                    raise PublishError(f"statement {st.get('id')!r} in {constraint['id']!r} has no text")
+                statements.append({"id": st["id"], "speaker": st.get("speaker"), "text": st_text})
+            clue["statements"] = statements
+        clues.append(clue)
+    return formal, clues
+
+
+def prepare(content: PuzzleContent) -> PreparedVersion:
+    if content.difficulty not in DIFFICULTIES:
+        raise PublishError(f"unknown difficulty {content.difficulty!r}")
+    if content.puzzle_type not in PUZZLE_TYPES:
+        raise PublishError(f"unknown puzzle type {content.puzzle_type!r}")
+    formal, clues = split_definition(content.definition)
+    try:
+        parsed = parse_puzzle(formal)
+    except ValueError as exc:
+        raise PublishError(f"{content.slug}: invalid definition: {exc}") from exc
+    # Store the normalised form so it parses back to exactly the same puzzle.
+    formal = parsed.model_dump(mode="json", exclude_none=True)
+    canonical = json.dumps({"definition": formal, "clues": clues}, sort_keys=True, separators=(",", ":"))
+    return PreparedVersion(formal, clues, hashlib.sha256(canonical.encode()).hexdigest())
+
+
+def publish_version(puzzle: Puzzle, version: PuzzleVersion) -> None:
+    """The single gate for publishing: only proven-unique versions pass."""
+    if version.puzzle_id != puzzle.id:
+        raise PublishError("version belongs to a different puzzle")
+    if version.validation_status != Status.UNIQUE.value or not version.solution:
+        raise PublishError(
+            f"{puzzle.slug} v{version.version} is {version.validation_status}; only UNIQUE puzzles can be published"
+        )
+    puzzle.published_version = version.version
+    puzzle.status = "published"
+
+
+Outcome = Literal["created", "new_version", "unchanged", "republished"]
+
+
+def upsert_and_publish(session: Session, content: PuzzleContent, limits: SolverLimits = PUBLISH_LIMITS) -> Outcome:
+    """Create or update a puzzle from ``content`` and publish it.
+
+    Raises PublishError (leaving the caller to roll back) if the content is
+    invalid or not proven unique. Never deletes versions or attempts.
+    """
+    prepared = prepare(content)
+    puzzle = session.scalars(select(Puzzle).where(Puzzle.slug == content.slug).with_for_update()).one_or_none()
+    created = puzzle is None
+    if puzzle is None:
+        puzzle = Puzzle(slug=content.slug, status="draft")
+        session.add(puzzle)
+    puzzle.title = content.title
+    puzzle.summary = content.summary
+    puzzle.instructions = content.instructions
+    puzzle.difficulty = content.difficulty
+    puzzle.puzzle_type = content.puzzle_type
+    session.flush()
+
+    existing = session.scalars(
+        select(PuzzleVersion).where(
+            PuzzleVersion.puzzle_id == puzzle.id, PuzzleVersion.content_hash == prepared.content_hash
+        )
+    ).one_or_none()
+    if existing is not None:
+        if puzzle.status == "published" and puzzle.published_version == existing.version:
+            return "unchanged"
+        publish_version(puzzle, existing)
+        return "republished"
+
+    result = solve(prepared.formal, limits)
+    latest = session.scalar(select(func.max(PuzzleVersion.version)).where(PuzzleVersion.puzzle_id == puzzle.id))
+    version = PuzzleVersion(
+        puzzle_id=puzzle.id,
+        version=(latest or 0) + 1,
+        schema_version=SCHEMA_VERSION,
+        definition=prepared.formal,
+        clues=prepared.clues,
+        solution=dict(result.solution.assignment) if result.solution else None,
+        content_hash=prepared.content_hash,
+        validation_status=result.status.value,
+        validation_stats=result.stats.to_dict(),
+        validated_at=datetime.now(UTC),
+    )
+    session.add(version)
+    session.flush()
+    publish_version(puzzle, version)  # raises unless UNIQUE
+    logger.info("Published %s v%s (%s)", puzzle.slug, version.version, result.status.value)
+    return "created" if created else "new_version"

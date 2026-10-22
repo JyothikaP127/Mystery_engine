@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
+from app.core.limits import BodySizeLimitMiddleware
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 
@@ -48,6 +49,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = create_db_engine(settings)
     app.state.session_factory = create_session_factory(app.state.engine)
 
+    # Arena requests are small; 64 KiB is far above any legitimate body.
+    # Added before CORS so CORS (outermost) also covers its 413 responses.
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=64 * 1024)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

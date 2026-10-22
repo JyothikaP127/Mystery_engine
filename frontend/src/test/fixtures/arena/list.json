@@ -1,0 +1,51 @@
+{
+  "items": [
+    {
+      "slug": "garden-party",
+      "title": "The Garden Party",
+      "summary": "Three guests, three pets, three drinks. Who brought what?",
+      "difficulty": "easy",
+      "puzzle_type": "grid",
+      "version": 1,
+      "size_label": "3 x 3",
+      "clue_count": 4,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "midnight-race",
+      "title": "The Midnight Race",
+      "summary": "Four runners crossed the line. Work out the finishing order.",
+      "difficulty": "medium",
+      "puzzle_type": "ordering",
+      "version": 1,
+      "size_label": "4 x 2",
+      "clue_count": 4,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "stolen-locket",
+      "title": "The Stolen Locket",
+      "summary": "A thief, a lookout, and a bystander. Only one of them is telling the truth.",
+      "difficulty": "medium",
+      "puzzle_type": "truth",
+      "version": 1,
+      "size_label": "3 x 2",
+      "clue_count": 2,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "lighthouse-watch",
+      "title": "The Lighthouse Watch",
+      "summary": "Four keepers, four nights, four lamps. Reconstruct the watch rota.",
+      "difficulty": "hard",
+      "puzzle_type": "ordering",
+      "version": 1,
+      "size_label": "4 x 3",
+      "clue_count": 6,
+      "verified": "UNIQUE"
+    }
+  ],
+  "total": 4,
+  "limit": 50,
+  "offset": 0
+}

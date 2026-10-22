@@ -1,0 +1,86 @@
+{
+  "slug": "stolen-locket",
+  "title": "The Stolen Locket",
+  "summary": "A thief, a lookout, and a bystander. Only one of them is telling the truth.",
+  "instructions": "Each suspect has exactly one role. Exactly one of the three statements is true; the other two are lies. Combine that with the remaining clue to assign every role.",
+  "difficulty": "medium",
+  "puzzle_type": "truth",
+  "version": 1,
+  "verified": "UNIQUE",
+  "grid": {
+    "anchor": "suspect",
+    "categories": [
+      {
+        "id": "suspect",
+        "name": "Suspect",
+        "ordered": false,
+        "entities": [
+          {
+            "id": "ava",
+            "name": "Ava"
+          },
+          {
+            "id": "ben",
+            "name": "Ben"
+          },
+          {
+            "id": "cal",
+            "name": "Cal"
+          }
+        ]
+      },
+      {
+        "id": "role",
+        "name": "Role",
+        "ordered": false,
+        "entities": [
+          {
+            "id": "thief",
+            "name": "Thief"
+          },
+          {
+            "id": "lookout",
+            "name": "Lookout"
+          },
+          {
+            "id": "bystander",
+            "name": "Bystander"
+          }
+        ]
+      }
+    ]
+  },
+  "clues": [
+    {
+      "id": "t1",
+      "number": 1,
+      "text": "Exactly one of the three statements is true.",
+      "statements": [
+        {
+          "id": "s1",
+          "speaker": "ava",
+          "speaker_name": "Ava",
+          "text": "Ben is the thief."
+        },
+        {
+          "id": "s2",
+          "speaker": "ben",
+          "speaker_name": "Ben",
+          "text": "I am not the thief."
+        },
+        {
+          "id": "s3",
+          "speaker": "cal",
+          "speaker_name": "Cal",
+          "text": "Ava is not the thief."
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "number": 2,
+      "text": "Cal was not the lookout.",
+      "statements": []
+    }
+  ]
+}

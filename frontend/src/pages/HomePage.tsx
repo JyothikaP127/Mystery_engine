@@ -1,11 +1,13 @@
+import { Link } from "react-router";
+
 import { SystemStatus } from "../features/status/SystemStatus";
 
-const experiences = [
+const experiences: { code: string; title: string; body: string; phase?: string; href?: string }[] = [
   {
     code: "A",
     title: "Logic Puzzle Arena",
     body: "Grid, ordering, and truth-and-lie puzzles with notes, answer checks, and hints drawn from real deductions.",
-    phase: "Phase 3",
+    href: "/arena",
   },
   {
     code: "B",
@@ -32,7 +34,7 @@ export function HomePage() {
           assumed.
         </p>
 
-        <h2 className="mt-10 font-mono text-xs uppercase tracking-[0.2em] text-paper-muted">In preparation</h2>
+        <h2 className="mt-10 font-mono text-xs uppercase tracking-[0.2em] text-paper-muted">Experiences</h2>
         <ul className="mt-3 space-y-3">
           {experiences.map((e) => (
             <li key={e.code} className="flex gap-4 rounded-sm border border-paper/10 bg-ink-raised/50 p-4">
@@ -45,9 +47,18 @@ export function HomePage() {
               <div>
                 <div className="flex flex-wrap items-baseline gap-x-3">
                   <h3 className="font-display text-lg text-paper">{e.title}</h3>
-                  <span className="font-mono text-[0.65rem] uppercase tracking-wider text-paper-muted">
-                    Coming in {e.phase}
-                  </span>
+                  {e.href ? (
+                    <Link
+                      to={e.href}
+                      className="font-mono text-[0.65rem] uppercase tracking-wider text-brass underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brass"
+                    >
+                      Open the Arena →
+                    </Link>
+                  ) : (
+                    <span className="font-mono text-[0.65rem] uppercase tracking-wider text-paper-muted">
+                      Coming in {e.phase}
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 text-sm leading-relaxed text-paper-muted">{e.body}</p>
               </div>

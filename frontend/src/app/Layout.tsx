@@ -1,4 +1,4 @@
-import { Link, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 
 import { Logo } from "../components/Logo";
 
@@ -17,7 +17,26 @@ export function Layout() {
             <Logo />
             <span className="font-display text-xl tracking-wide text-paper">Mystery Engine</span>
           </Link>
-          <span className="font-mono text-[0.7rem] uppercase tracking-[0.2em] text-paper-muted">Phase 1 · Foundation</span>
+          <nav aria-label="Main">
+            <ul className="flex items-center gap-5 font-mono text-[0.7rem] uppercase tracking-[0.2em]">
+              {[
+                { to: "/", label: "Home", end: true },
+                { to: "/arena", label: "Arena", end: false },
+              ].map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      `rounded-sm focus-visible:outline-2 focus-visible:outline-brass ${isActive ? "text-brass" : "text-paper-muted hover:text-paper"}`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
       </header>
 

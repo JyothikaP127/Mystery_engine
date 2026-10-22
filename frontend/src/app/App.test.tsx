@@ -14,8 +14,10 @@ describe("App shell", () => {
     for (const name of ["Logic Puzzle Arena", "Detective Mysteries", "Mystery Lab"]) {
       expect(screen.getByRole("heading", { level: 3, name })).toBeInTheDocument();
     }
-    // Planned features are labelled as not yet available.
-    expect(screen.getAllByText(/Coming in Phase/)).toHaveLength(3);
+    // The Arena is available; the other experiences are labelled as planned.
+    expect(screen.getByRole("link", { name: "Open the Arena →" })).toHaveAttribute("href", "/arena");
+    expect(screen.getAllByText(/Coming in Phase/)).toHaveLength(2);
+    expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent("HomeArena");
     expect(await screen.findByText("All systems operational")).toBeInTheDocument();
   });
 

@@ -306,3 +306,6 @@ def test_verify_solution_rejects_bad_assignments():
         check = verify_solution(data, assignment)
         assert not check.valid, label
         assert check.violations, label
+    assert verify_solution(data, cases["clue broken"]).failed_constraint_ids == ("c1",)
+    assert verify_solution(data, cases["missing"]).failed_constraint_ids == ()
+    assert verify_solution(data, good).failed_constraint_ids == ()
