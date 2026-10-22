@@ -16,12 +16,13 @@ from sqlalchemy.orm import Session
 
 from app.main import create_app
 from app.models.puzzle import Puzzle, PuzzleVersion
-from app.seed import seed_puzzles
+from app.db.session import create_session_factory
+from app.seed import seed_cases, seed_puzzles
 from app.services.arena import clear_hint_cache
 from tests.conftest import TEST_DATABASE_URL, make_settings
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-ARENA_TABLES = "puzzle_attempts, puzzle_versions, puzzles"
+ARENA_TABLES = "case_versions, cases, puzzle_attempts, puzzle_versions, puzzles"
 
 
 def _alembic(url: str) -> Config:
@@ -50,11 +51,16 @@ def engine(db_url):
 
 
 def reset_and_seed(engine) -> None:
-    """Empty the Arena tables and seed the standard puzzles."""
+    """Empty the Arena and case tables and seed the standard content.
+
+    Seeds through the application's own session factory (autoflush off), the
+    same configuration ``python -m app.seed`` uses.
+    """
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {ARENA_TABLES} RESTART IDENTITY CASCADE"))
-    with Session(engine) as session:
+    with create_session_factory(engine)() as session:
         seed_puzzles(session)
+        seed_cases(session)
         session.commit()
     clear_hint_cache()
 

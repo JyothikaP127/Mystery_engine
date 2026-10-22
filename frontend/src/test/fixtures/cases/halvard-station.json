@@ -1,0 +1,336 @@
+{
+  "slug": "halvard-station",
+  "title": "Silence at Halvard Station",
+  "summary": "At a polar research station, someone cuts the generator's fuel line during a storm. One statement is a lie.",
+  "setting_label": "Polar research station",
+  "difficulty": "hard",
+  "version": 1,
+  "verified": "UNIQUE",
+  "premise": "During a storm at 03:00, Halvard Station lost power: someone had cut the generator's fuel line by hand. Each of the four crew members on duty was alone in a different module. Each carries a different keycard, and every door logs the card that opens it.",
+  "objectives": [
+    "Work out which module each crew member was in at 03:00.",
+    "Work out which keycard each crew member carries.",
+    "Name the saboteur."
+  ],
+  "setting": "Halvard Station, a four-module research base on an ice shelf, during the polar night.",
+  "suspect_category": "suspect",
+  "locations": [
+    {
+      "id": "generator",
+      "name": "Generator room",
+      "description": "Diesel generator and fuel lines. Card-locked."
+    },
+    {
+      "id": "comms",
+      "name": "Comms room",
+      "description": "Radio and satellite console. The console needs a card to unlock."
+    },
+    {
+      "id": "lab",
+      "name": "Ice-core lab",
+      "description": "Freezers full of ice cores; cold, quiet, and windowless."
+    },
+    {
+      "id": "greenhouse",
+      "name": "Greenhouse",
+      "description": "Hydroponic racks under grow lights."
+    }
+  ],
+  "suspects": [
+    {
+      "id": "anja",
+      "name": "Dr Anja Lindqvist",
+      "occupation": "Glaciologist and station lead",
+      "description": "Methodical. She filed a safety complaint about the generator maintenance last month.",
+      "attributes": [
+        {
+          "label": "Winters at Halvard",
+          "value": "3"
+        }
+      ],
+      "alibi": null,
+      "statement": "\"I was in the ice-core lab the whole time.\""
+    },
+    {
+      "id": "mateo",
+      "name": "Mateo Ruiz",
+      "occupation": "Station engineer",
+      "description": "Responsible for the generator. His contract is under review after the safety complaint.",
+      "attributes": [
+        {
+          "label": "Winters at Halvard",
+          "value": "1"
+        }
+      ],
+      "alibi": null,
+      "statement": "\"I was in the comms room, checking the radio.\""
+    },
+    {
+      "id": "keziah",
+      "name": "Keziah Obi",
+      "occupation": "Station medic",
+      "description": "Calm, observant, and on the night shift with Soren.",
+      "attributes": [
+        {
+          "label": "Winters at Halvard",
+          "value": "2"
+        }
+      ],
+      "alibi": null,
+      "statement": "\"Soren was on the radio in the comms room.\""
+    },
+    {
+      "id": "soren",
+      "name": "Soren Dahl",
+      "occupation": "Radio operator",
+      "description": "Lost his first keycard in October and was issued a replacement.",
+      "attributes": [
+        {
+          "label": "Winters at Halvard",
+          "value": "2"
+        }
+      ],
+      "alibi": null,
+      "statement": "\"Keziah was tending the greenhouse.\""
+    }
+  ],
+  "evidence": [
+    {
+      "id": "statements",
+      "title": "The four statements",
+      "kind": "testimony",
+      "description": "Each crew member made one statement. Sensor data later confirmed three of them; exactly one is false.",
+      "location_id": null,
+      "suspect_ids": [
+        "anja",
+        "mateo",
+        "keziah",
+        "soren"
+      ],
+      "event_ids": [
+        "interviews"
+      ],
+      "constraint_ids": [
+        "t1"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "door-log",
+      "title": "Generator door log",
+      "kind": "record",
+      "description": "02:58: generator room opened with the RED card.",
+      "location_id": "generator",
+      "suspect_ids": [],
+      "event_ids": [
+        "door"
+      ],
+      "constraint_ids": [
+        "k1"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "register",
+      "title": "Keycard register",
+      "kind": "document",
+      "description": "The station lead's own entry: Dr Lindqvist, BLUE card.",
+      "location_id": null,
+      "suspect_ids": [
+        "anja"
+      ],
+      "event_ids": [],
+      "constraint_ids": [
+        "k2"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "console",
+      "title": "Comms console log",
+      "kind": "record",
+      "description": "02:55: comms console unlocked with the GREEN card; it stayed in use until the power failed.",
+      "location_id": "comms",
+      "suspect_ids": [],
+      "event_ids": [
+        "console"
+      ],
+      "constraint_ids": [
+        "k3"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "maintenance",
+      "title": "Maintenance note",
+      "kind": "document",
+      "description": "\"Soren Dahl's lost card deactivated; replacement issued.\" The lost card was red, and the red card now in use is not his.",
+      "location_id": null,
+      "suspect_ids": [
+        "soren"
+      ],
+      "event_ids": [],
+      "constraint_ids": [
+        "k4"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "fuel-line",
+      "title": "The cut fuel line",
+      "kind": "physical",
+      "description": "Cut with snips at 03:00, from inside the generator room. Whoever was there did it.",
+      "location_id": "generator",
+      "suspect_ids": [],
+      "event_ids": [
+        "blackout"
+      ],
+      "constraint_ids": [],
+      "affects_solution": false
+    },
+    {
+      "id": "aurora",
+      "title": "Aurora photographs",
+      "kind": "physical",
+      "description": "A camera on the roof took photos of the aurora all night. They are beautiful and irrelevant.",
+      "location_id": null,
+      "suspect_ids": [],
+      "event_ids": [],
+      "constraint_ids": [],
+      "affects_solution": false
+    }
+  ],
+  "timeline": [
+    {
+      "id": "storm",
+      "time": "02:30",
+      "sequence": 1,
+      "title": "Storm peaks",
+      "description": "Winds above 90 km/h; everyone stays inside.",
+      "location_id": null,
+      "suspect_ids": [],
+      "certainty": "confirmed"
+    },
+    {
+      "id": "console",
+      "time": "02:55",
+      "sequence": 2,
+      "title": "Comms console unlocked",
+      "description": "The console is unlocked with a card.",
+      "location_id": "comms",
+      "suspect_ids": [],
+      "certainty": "confirmed"
+    },
+    {
+      "id": "door",
+      "time": "02:58",
+      "sequence": 3,
+      "title": "Generator room opened",
+      "description": "The generator room door is opened with a card.",
+      "location_id": "generator",
+      "suspect_ids": [],
+      "certainty": "confirmed"
+    },
+    {
+      "id": "blackout",
+      "time": "03:00",
+      "sequence": 4,
+      "title": "Power fails",
+      "description": "The generator stops; the fuel line has been cut.",
+      "location_id": "generator",
+      "suspect_ids": [],
+      "certainty": "confirmed"
+    },
+    {
+      "id": "backup",
+      "time": "03:20",
+      "sequence": 5,
+      "title": "Backup batteries engage",
+      "description": "Emergency lighting returns. Nobody has left their module.",
+      "location_id": null,
+      "suspect_ids": [],
+      "certainty": "confirmed"
+    },
+    {
+      "id": "interviews",
+      "time": "04:00",
+      "sequence": 6,
+      "title": "Statements taken",
+      "description": "The station lead collects one statement from each crew member, herself included.",
+      "location_id": null,
+      "suspect_ids": [],
+      "certainty": "confirmed"
+    }
+  ],
+  "relationships": [
+    {
+      "a": "anja",
+      "b": "mateo",
+      "kind": "Complaint",
+      "description": "Anja's safety complaint put Mateo's contract under review."
+    },
+    {
+      "a": "keziah",
+      "b": "soren",
+      "kind": "Night shift",
+      "description": "Keziah and Soren share the night shift."
+    }
+  ],
+  "questions": [
+    {
+      "category": "module",
+      "category_name": "Module at 03:00",
+      "prompt": "Which module was each crew member in at 03:00?",
+      "ordered": false,
+      "options": [
+        {
+          "id": "generator",
+          "name": "Generator room"
+        },
+        {
+          "id": "comms",
+          "name": "Comms room"
+        },
+        {
+          "id": "lab",
+          "name": "Ice-core lab"
+        },
+        {
+          "id": "greenhouse",
+          "name": "Greenhouse"
+        }
+      ]
+    },
+    {
+      "category": "keycard",
+      "category_name": "Keycard",
+      "prompt": "Which keycard does each crew member carry?",
+      "ordered": false,
+      "options": [
+        {
+          "id": "red",
+          "name": "Red card"
+        },
+        {
+          "id": "blue",
+          "name": "Blue card"
+        },
+        {
+          "id": "green",
+          "name": "Green card"
+        },
+        {
+          "id": "yellow",
+          "name": "Yellow card"
+        }
+      ]
+    }
+  ],
+  "culprit": {
+    "category": "module",
+    "entity": "generator",
+    "entity_name": "Generator room",
+    "question": "Who sabotaged the generator?",
+    "rule": "The fuel line was cut by hand inside the generator room at 03:00, so whoever was there is the saboteur."
+  }
+}

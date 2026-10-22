@@ -14,10 +14,11 @@ describe("App shell", () => {
     for (const name of ["Logic Puzzle Arena", "Detective Mysteries", "Mystery Lab"]) {
       expect(screen.getByRole("heading", { level: 3, name })).toBeInTheDocument();
     }
-    // The Arena is available; the other experiences are labelled as planned.
+    // The Arena and Detective Mysteries are available; the Lab is labelled as planned.
     expect(screen.getByRole("link", { name: "Open the Arena →" })).toHaveAttribute("href", "/arena");
-    expect(screen.getAllByText(/Coming in Phase/)).toHaveLength(2);
-    expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent("HomeArena");
+    expect(screen.getByRole("link", { name: "Open the case files →" })).toHaveAttribute("href", "/cases");
+    expect(screen.getAllByText(/Coming in Phase/)).toHaveLength(1);
+    expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent("HomeArenaCases");
     expect(await screen.findByText("All systems operational")).toBeInTheDocument();
   });
 

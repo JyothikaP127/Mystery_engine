@@ -22,6 +22,7 @@ export function Layout() {
               {[
                 { to: "/", label: "Home", end: true },
                 { to: "/arena", label: "Arena", end: false },
+                { to: "/cases", label: "Cases", end: false },
               ].map((item) => (
                 <li key={item.to}>
                   <NavLink

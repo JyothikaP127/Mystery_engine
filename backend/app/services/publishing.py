@@ -24,7 +24,7 @@ from typing import Any, Literal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.puzzle import DIFFICULTIES, PUZZLE_TYPES, Puzzle, PuzzleVersion
+from app.models.puzzle import DIFFICULTIES, PUZZLE_KINDS, PUZZLE_TYPES, Puzzle, PuzzleVersion
 from solver import SolverLimits, Status, parse_puzzle, solve
 from solver.model import SCHEMA_VERSION
 
@@ -50,6 +50,8 @@ class PuzzleContent:
     puzzle_type: str
     # solver.model.Puzzle JSON; every constraint needs display "text".
     definition: dict[str, Any] = field(repr=False)
+    # "arena" (listed in the Arena) or "case" (formal logic of a detective case).
+    kind: str = "arena"
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,8 @@ def prepare(content: PuzzleContent) -> PreparedVersion:
         raise PublishError(f"unknown difficulty {content.difficulty!r}")
     if content.puzzle_type not in PUZZLE_TYPES:
         raise PublishError(f"unknown puzzle type {content.puzzle_type!r}")
+    if content.kind not in PUZZLE_KINDS:
+        raise PublishError(f"unknown puzzle kind {content.kind!r}")
     formal, clues = split_definition(content.definition)
     try:
         parsed = parse_puzzle(formal)
@@ -125,8 +129,10 @@ def upsert_and_publish(session: Session, content: PuzzleContent, limits: SolverL
     puzzle = session.scalars(select(Puzzle).where(Puzzle.slug == content.slug).with_for_update()).one_or_none()
     created = puzzle is None
     if puzzle is None:
-        puzzle = Puzzle(slug=content.slug, status="draft")
+        puzzle = Puzzle(slug=content.slug, status="draft", kind=content.kind)
         session.add(puzzle)
+    elif puzzle.kind != content.kind:
+        raise PublishError(f"{content.slug} already exists as a {puzzle.kind} puzzle")
     puzzle.title = content.title
     puzzle.summary = content.summary
     puzzle.instructions = content.instructions
@@ -143,6 +149,7 @@ def upsert_and_publish(session: Session, content: PuzzleContent, limits: SolverL
         if puzzle.status == "published" and puzzle.published_version == existing.version:
             return "unchanged"
         publish_version(puzzle, existing)
+        session.flush()
         return "republished"
 
     result = solve(prepared.formal, limits)
@@ -162,5 +169,6 @@ def upsert_and_publish(session: Session, content: PuzzleContent, limits: SolverL
     session.add(version)
     session.flush()
     publish_version(puzzle, version)  # raises unless UNIQUE
+    session.flush()
     logger.info("Published %s v%s (%s)", puzzle.slug, version.version, result.status.value)
     return "created" if created else "new_version"

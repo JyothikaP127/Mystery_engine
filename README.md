@@ -8,11 +8,19 @@ It will have three connected experiences:
 - **Detective Mysteries:** original fictional cases with suspects, evidence, timelines, and a final accusation.
 - **Mystery Lab:** create puzzles, check them for contradictions, and confirm they have exactly one solution.
 
-> **Status: Phase 3 (Logic Puzzle Arena).** The foundation, the constraint solver, and the playable Arena are in place. Detective Mysteries and the Mystery Lab are not built yet; see [Roadmap](#roadmap).
+> **Status: Phase 4 (Detective Mysteries).** The foundation, the constraint solver, the Logic Puzzle Arena, and Detective Mysteries are in place. The Mystery Lab is not built yet; see [Roadmap](#roadmap).
 
 ---
 
 ## What works now
+
+### Phase 4: Detective Mysteries (`/cases`)
+
+- **Three original cases**, each with a different deduction pattern: a country-house theft, an auction-vault timeline, and a polar-station sabotage with one lying witness. Every case is proven **UNIQUE** by the solver before it's published.
+- **Narrative and logic are kept apart.** Every key piece of evidence is linked to the formal constraint it stands for. Background evidence and suspects' own claims are labelled as such.
+- **Investigation workspace:** briefing, suspect profiles, evidence (with your own tentative connections), a timeline that separates known order from unknown, a board, notes, solver-backed hints, and an accusation form.
+- **Server-checked accusations:** the server checks each accusation with the solver's independent checker. A wrong accusation reveals only a count. The culprit and epilogue appear only after a correct accusation.
+- **Details:** see [`docs/detective-mysteries.md`](docs/detective-mysteries.md).
 
 ### Phase 3: Logic Puzzle Arena (`/arena`)
 
@@ -75,12 +83,14 @@ backend/
     core/logging.py
     db/base.py           # SQLAlchemy Base with naming conventions
     db/session.py        # engine, per-request sessions (always closed)
-    models/              # ORM models: app_metadata, puzzles, puzzle_versions, puzzle_attempts
-    content/             # seed puzzle content for the Arena
+    models/              # ORM models: app_metadata, puzzles, puzzle_versions, puzzle_attempts, cases, case_versions
+    content/             # seed content: Arena puzzles and detective cases
     schemas/             # Pydantic response models
     services/health.py   # the database check itself
     services/arena.py    # Arena: puzzle loading, answer checks, hints
     services/publishing.py  # validate, solve, and publish puzzles (UNIQUE only)
+    services/cases.py    # detective cases: loading, accusations, hints
+    services/case_publishing.py  # dossier integrity checks + case publishing
     seed.py              # python -m app.seed
   solver/                # standalone constraint solver (see solver/README.md)
     model.py             # puzzle, category, constraint, and claim definitions
@@ -105,6 +115,7 @@ frontend/
     components/          # shared UI pieces
     features/status/     # system status panel and its hook and tests
     features/arena/      # Arena list, puzzle page, grid, progress storage, and tests
+    features/cases/      # case list, investigation workspace, model, and tests
     pages/               # route pages
     test/                # test setup and helpers
   vite.config.ts         # dev proxy and Vitest config
@@ -195,26 +206,29 @@ From `backend/`:
 
 ```powershell
 .\.venv\Scripts\alembic upgrade head     # create or upgrade tables in a fresh or existing database
-.\.venv\Scripts\alembic current          # show the database's migration version (expect: 0002 (head))
+.\.venv\Scripts\alembic current          # show the database's migration version (expect: 0003 (head))
 .\.venv\Scripts\alembic history          # list all migrations
 .\.venv\Scripts\alembic upgrade head --sql   # preview the SQL without running it
 ```
 
 `upgrade head` only ever moves forward and is safe to run repeatedly. Avoid `alembic downgrade` on a database with data you care about, because downgrades drop tables.
 
-Migrations: `0001` creates the `app_metadata` marker; `0002` adds the Arena tables (`puzzles`, `puzzle_versions`, `puzzle_attempts`).
+Migrations:
+- `0001` creates the `app_metadata` marker.
+- `0002` adds the Arena tables (`puzzles`, `puzzle_versions`, `puzzle_attempts`).
+- `0003` adds detective cases (`cases`, `case_versions`, and `puzzles.kind`).
 
-### 4b. Seed the Arena puzzles
+### 4b. Seed the Arena puzzles and detective cases
 
 ```powershell
-.\.venv\Scripts\python -m app.seed      # prints created / unchanged / new_version for each puzzle
+.\.venv\Scripts\python -m app.seed      # prints created / unchanged / new_version for each puzzle and case
 ```
 
 Run it after `upgrade head`.
 - **Safe to repeat:** unchanged puzzles are skipped, nothing is deleted, and recorded attempts are untouched.
 - **Unique only:** each puzzle is solved again and published only if the solver proves it **UNIQUE**. Otherwise the run writes nothing.
 
-See [`docs/arena.md`](docs/arena.md) to add a puzzle.
+See [`docs/arena.md`](docs/arena.md) to add a puzzle and [`docs/detective-mysteries.md`](docs/detective-mysteries.md) to add a case.
 
 ### 5. Frontend dependencies
 
@@ -240,12 +254,14 @@ npm run dev
 Then open **http://localhost:5173**.
 - The "System status" panel shows the live result of `GET /api/health`.
 - **Arena** in the header (or **http://localhost:5173/arena**) lists the playable puzzles.
+- **Cases** (or **http://localhost:5173/cases**) lists the detective cases.
 
 | URL | What |
 |---|---|
 | http://localhost:5173 | Frontend |
 | http://localhost:8000/api/health | Health check (JSON) |
 | http://localhost:8000/api/arena/puzzles | Published Arena puzzles (JSON) |
+| http://localhost:8000/api/cases | Published detective cases (JSON) |
 | http://localhost:8000/api/docs | Interactive API docs (not available in production) |
 
 ## Testing and building
@@ -257,6 +273,7 @@ Then open **http://localhost:5173**.
 .\.venv\Scripts\python -m pytest -m "not integration"   # skip tests that need PostgreSQL
 .\.venv\Scripts\python -m pytest tests/solver           # solver tests only
 .\.venv\Scripts\python -m pytest tests/arena            # Arena API, seeding, and contract tests (need the test DB)
+.\.venv\Scripts\python -m pytest tests/cases            # Detective Mysteries API, publishing, and contract tests (need the test DB)
 .\.venv\Scripts\python -m solver.examples               # run the example puzzles
 ```
 
@@ -289,6 +306,7 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 | Status panel: **"API unreachable"** | The backend isn't running. Start Terminal 1. Check http://localhost:8000/api/health directly. |
 | Status panel: **"Database unavailable"** (HTTP 503) | PostgreSQL is stopped or `backend/.env` is wrong. Check the service with `Get-Service postgresql*`, check credentials in `.env`, and look at the backend terminal log, which names the error type. |
 | Status panel: Migration **"Not applied"** | Run `.\.venv\Scripts\alembic upgrade head` in `backend/`. |
+| Cases page says **"No cases have been published yet"** | Run `.\.venv\Scripts\alembic upgrade head`, then `.\.venv\Scripts\python -m app.seed` in `backend/`. |
 | Arena says **"No puzzles have been published yet"** | Run `.\.venv\Scripts\alembic upgrade head`, then `.\.venv\Scripts\python -m app.seed` in `backend/`. |
 | Arena puzzle says it **"has been updated since you opened it"** | The puzzle was re-seeded with new content. Click **Reload puzzle**. Progress for the old version stays in the browser under that version. |
 | Backend exits with **"Database is not configured"** | `backend/.env` is missing or lacks `DB_HOST`/`DB_NAME`/`DB_USER`. Copy `.env.example` to `.env`. |
@@ -307,9 +325,8 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 
 Planned but **not yet implemented**:
 
-- **Phase 4:** Detective Mysteries. Structured cases, evidence board, timelines, accusation checking.
 - **Phase 5:** Mystery Lab. Puzzle editor, consistency checks, uniqueness validation, generation.
 - **Phase 6:** user accounts, saved progress, settings, optional AI assistance. The solver's results always take priority.
 - **Phase 7:** end-to-end tests, security review, deployment (Render + Neon candidates), public demo.
 
-Phases 1–3 (foundation, solver, Logic Puzzle Arena) are done. Detective Mysteries, the Mystery Lab, accounts, and AI features do not exist yet.
+Phases 1–4 (foundation, solver, Logic Puzzle Arena, Detective Mysteries) are done. The Mystery Lab, accounts, and AI features do not exist yet.

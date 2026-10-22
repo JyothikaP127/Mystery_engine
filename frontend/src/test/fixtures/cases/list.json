@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "slug": "wexcombe-sapphire",
+      "title": "The Wexcombe Sapphire",
+      "summary": "A sapphire vanishes from a locked case during a dinner party when the lights fail for one minute.",
+      "setting": "Country house",
+      "difficulty": "easy",
+      "version": 1,
+      "suspect_count": 4,
+      "evidence_count": 8,
+      "key_evidence_count": 6,
+      "event_count": 6,
+      "question_count": 2,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "marlow-ledger",
+      "title": "The Marlow Ledger",
+      "summary": "Four visitors, four quarter-hour slots in the auction vault, and a ledger that vanished in the last one.",
+      "setting": "Auction house",
+      "difficulty": "medium",
+      "version": 1,
+      "suspect_count": 4,
+      "evidence_count": 8,
+      "key_evidence_count": 6,
+      "event_count": 6,
+      "question_count": 2,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "halvard-station",
+      "title": "Silence at Halvard Station",
+      "summary": "At a polar research station, someone cuts the generator's fuel line during a storm. One statement is a lie.",
+      "setting": "Polar research station",
+      "difficulty": "hard",
+      "version": 1,
+      "suspect_count": 4,
+      "evidence_count": 7,
+      "key_evidence_count": 5,
+      "event_count": 6,
+      "question_count": 2,
+      "verified": "UNIQUE"
+    }
+  ],
+  "total": 3,
+  "limit": 50,
+  "offset": 0
+}

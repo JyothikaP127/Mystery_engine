@@ -43,8 +43,17 @@ def test_models_are_registered_on_metadata():
 def test_migration_history_is_linear_with_single_head():
     script = ScriptDirectory.from_config(_alembic_config())
     heads = script.get_heads()
-    assert heads == ["0002"]
+    assert len(heads) == 1, f"migration history has branched: {heads}"
     revisions = list(script.walk_revisions())
+    # Every revision has at most one parent, and walking down from the head
+    # reaches the root through every migration file.
+    assert all(not isinstance(r.down_revision, (tuple, list)) for r in revisions)
+    chain, current = [], heads[0]
+    while current is not None:
+        chain.append(current)
+        current = script.get_revision(current).down_revision
+    files = list((BACKEND_DIR / "alembic" / "versions").glob("*.py"))
+    assert len(chain) == len(revisions) == len(files)
     assert revisions[-1].down_revision is None
 
 

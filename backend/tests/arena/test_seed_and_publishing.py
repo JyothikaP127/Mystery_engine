@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.content.arena_puzzles import ARENA_PUZZLES
+from app.content.detective_cases import DETECTIVE_CASES
 from app.models.puzzle import Puzzle, PuzzleAttempt, PuzzleVersion
 from app.seed import seed_puzzles
 from app.services.publishing import (
@@ -47,11 +48,12 @@ def with_text(definition):
 
 def test_seed_publishes_every_puzzle_as_proven_unique(fresh):
     with Session(fresh) as s:
-        rows = s.execute(select(Puzzle.slug, Puzzle.status, PuzzleVersion.validation_status, PuzzleVersion.solution,
-                                PuzzleVersion.validation_stats)
+        rows = s.execute(select(Puzzle.slug, Puzzle.kind, Puzzle.status, PuzzleVersion.validation_status,
+                                PuzzleVersion.solution, PuzzleVersion.validation_stats)
                          .join(PuzzleVersion, (PuzzleVersion.puzzle_id == Puzzle.id)
                                & (PuzzleVersion.version == Puzzle.published_version))).all()
-    assert {r.slug for r in rows} == {c.slug for c in ARENA_PUZZLES}
+    assert {r.slug for r in rows if r.kind == "arena"} == {c.slug for c in ARENA_PUZZLES}
+    assert {r.slug for r in rows if r.kind == "case"} == {c.puzzle_slug for c in DETECTIVE_CASES}
     for r in rows:
         assert r.status == "published" and r.validation_status == "UNIQUE"
         assert r.solution and r.validation_stats["exhaustive"] is True

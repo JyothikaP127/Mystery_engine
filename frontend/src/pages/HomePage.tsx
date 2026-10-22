@@ -2,18 +2,20 @@ import { Link } from "react-router";
 
 import { SystemStatus } from "../features/status/SystemStatus";
 
-const experiences: { code: string; title: string; body: string; phase?: string; href?: string }[] = [
+const experiences: { code: string; title: string; body: string; phase?: string; href?: string; linkLabel?: string }[] = [
   {
     code: "A",
     title: "Logic Puzzle Arena",
     body: "Grid, ordering, and truth-and-lie puzzles with notes, answer checks, and hints drawn from real deductions.",
     href: "/arena",
+    linkLabel: "Open the Arena →",
   },
   {
     code: "B",
     title: "Detective Mysteries",
     body: "Original cases with suspects, alibis, evidence, and timelines, where every accusation is checked against the facts.",
-    phase: "Phase 4",
+    href: "/cases",
+    linkLabel: "Open the case files →",
   },
   {
     code: "C",
@@ -52,7 +54,7 @@ export function HomePage() {
                       to={e.href}
                       className="font-mono text-[0.65rem] uppercase tracking-wider text-brass underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brass"
                     >
-                      Open the Arena →
+                      {e.linkLabel}
                     </Link>
                   ) : (
                     <span className="font-mono text-[0.65rem] uppercase tracking-wider text-paper-muted">

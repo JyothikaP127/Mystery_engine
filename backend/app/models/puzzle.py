@@ -34,6 +34,9 @@ from app.db.base import Base
 DIFFICULTIES = ("easy", "medium", "hard")
 PUZZLE_TYPES = ("grid", "ordering", "truth")
 PUZZLE_STATUSES = ("draft", "published")
+# "arena" puzzles appear in the Arena; "case" puzzles hold the formal logic
+# of a detective case and are reached only through their case.
+PUZZLE_KINDS = ("arena", "case")
 VALIDATION_STATUSES = ("UNIQUE", "MULTIPLE", "INCONSISTENT", "UNVERIFIED")
 
 
@@ -47,6 +50,7 @@ class Puzzle(Base):
         CheckConstraint(_in("difficulty", DIFFICULTIES), name="difficulty"),
         CheckConstraint(_in("puzzle_type", PUZZLE_TYPES), name="puzzle_type"),
         CheckConstraint(_in("status", PUZZLE_STATUSES), name="status"),
+        CheckConstraint(_in("kind", PUZZLE_KINDS), name="kind"),
         CheckConstraint("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="slug_format"),
         CheckConstraint("status <> 'published' OR published_version IS NOT NULL", name="published_has_version"),
         # The published version must be one of this puzzle's own versions.
@@ -67,6 +71,7 @@ class Puzzle(Base):
     difficulty: Mapped[str] = mapped_column(String(16))
     puzzle_type: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16), server_default="draft")
+    kind: Mapped[str] = mapped_column(String(16), server_default="arena")
     published_version: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

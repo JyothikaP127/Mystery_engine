@@ -1,4 +1,4 @@
-"""Seed (or update) the Arena puzzles.
+"""Seed (or update) the Arena puzzles and the detective cases.
 
 Run from backend/:  .\\.venv\\Scripts\\python -m app.seed
 
@@ -16,9 +16,11 @@ import sys
 from sqlalchemy.orm import Session
 
 from app.content.arena_puzzles import ARENA_PUZZLES
+from app.content.detective_cases import DETECTIVE_CASES
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
+from app.services.case_publishing import CaseContent, upsert_and_publish_case
 from app.services.publishing import PublishError, PuzzleContent, upsert_and_publish
 
 logger = logging.getLogger("app.seed")
@@ -29,6 +31,11 @@ def seed_puzzles(session: Session, puzzles: tuple[PuzzleContent, ...] = ARENA_PU
     return {content.slug: upsert_and_publish(session, content) for content in puzzles}
 
 
+def seed_cases(session: Session, cases: tuple[CaseContent, ...] = DETECTIVE_CASES) -> dict[str, str]:
+    """Upsert and publish every detective case. The caller commits or rolls back."""
+    return {content.slug: upsert_and_publish_case(session, content) for content in cases}
+
+
 def main() -> int:
     settings = get_settings()
     configure_logging(settings.log_level)
@@ -37,6 +44,7 @@ def main() -> int:
         with create_session_factory(engine)() as session:
             try:
                 outcomes = seed_puzzles(session)
+                outcomes.update({f"case:{slug}": result for slug, result in seed_cases(session).items()})
                 session.commit()
             except PublishError as exc:
                 session.rollback()
@@ -45,7 +53,7 @@ def main() -> int:
     finally:
         engine.dispose()
     for slug, outcome in outcomes.items():
-        print(f"{slug:<20} {outcome}")
+        print(f"{slug:<28} {outcome}")
     return 0
 
 

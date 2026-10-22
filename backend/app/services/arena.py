@@ -36,7 +36,7 @@ from app.schemas.arena import (
     PuzzleList,
     PuzzleSummary,
 )
-from solver import KnownFacts, SolverLimits, SolveResult, Status, find_hint, parse_puzzle, solve
+from solver import KnownFacts, SolverLimits, SolveResult, Status, TraceEntry, find_hint, parse_puzzle, solve
 from solver.model import Puzzle as SolverPuzzle
 from solver.verify import check_assignment
 
@@ -84,7 +84,11 @@ class LoadedPuzzle:
 
 
 def _published_versions():
-    """Published puzzles joined to their published version (no solution column)."""
+    """Published Arena puzzles joined to their published version (no solution column).
+
+    Case puzzles (kind="case") are excluded: they are reached only through
+    their detective case.
+    """
     return (
         select(
             Puzzle.id, Puzzle.slug, Puzzle.title, Puzzle.summary, Puzzle.instructions,
@@ -94,7 +98,8 @@ def _published_versions():
         )
         .join(PuzzleVersion, (PuzzleVersion.puzzle_id == Puzzle.id)
               & (PuzzleVersion.version == Puzzle.published_version))
-        .where(Puzzle.status == "published", PuzzleVersion.validation_status == Status.UNIQUE.value)
+        .where(Puzzle.status == "published", Puzzle.kind == "arena",
+               PuzzleVersion.validation_status == Status.UNIQUE.value)
     )
 
 
@@ -297,20 +302,26 @@ def _detail(p: LoadedPuzzle, entry) -> HintDetail:
     )
 
 
-def get_hint(session: Session, slug: str, request: HintRequest) -> HintResponse:
-    p = load_published(session, slug)
-    _require_version(p, request.version)
-    _validate_ids(p, list(request.placed.items()), "placed marks")
-    _validate_ids(p, [tuple(x) for x in request.ruled_out], "crossed-out marks")
+@dataclass(frozen=True)
+class HintOutcome:
+    """Result of the shared hint logic (used by the Arena and detective cases)."""
+
+    status: str                 # "hint" | "conflict" | "none"
+    entry: TraceEntry | None    # the forced solver deduction behind the hint
+    fully_forced: bool          # True if forced deductions alone solve the puzzle
+
+
+def compute_hint(p: LoadedPuzzle, placed: dict[str, str], ruled_out: set[tuple[str, str]]) -> HintOutcome:
+    """Pick the next justified deduction for a player's current marks.
+
+    Only forced (level-0) solver deductions are ever used. A mark that
+    contradicts one of them is reported first (``conflict``).
+    """
     result = _solve_cached(p)
     if result.status is not Status.UNIQUE:  # should not happen for a published puzzle
         logger.error("Hint solve for %s v%s ended %s", p.slug, p.version, result.status.value)
         raise AppError(503, "hints_unavailable", "Hints are temporarily unavailable for this puzzle.")
 
-    placed = dict(request.placed)
-    ruled_out = {tuple(x) for x in request.ruled_out}
-
-    # A player mark that contradicts a forced deduction is pointed out first.
     for entry in result.trace:
         if not entry.is_forced:
             continue
@@ -321,24 +332,37 @@ def get_hint(session: Session, slug: str, request: HintRequest) -> HintResponse:
             or (entry.kind == "assignment" and (entry.entity, entry.row) in ruled_out)
         )
         if contradicts:
-            return HintResponse(
-                status="conflict",
-                message="One of your marks contradicts something the clues prove. Here is the deduction:",
-                hint=_detail(p, entry),
-            )
+            return HintOutcome("conflict", entry, False)
 
     hint = find_hint(result, KnownFacts(placed=placed, ruled_out=ruled_out))
     if hint is None:
         to_place = sum(len(c.entities) for c in p.definition.categories if c.id != p.anchor.id)
         forced_places = {t.entity for t in result.trace if t.is_forced and t.kind == "assignment"}
-        if len(forced_places) == to_place:
+        return HintOutcome("none", None, len(forced_places) == to_place)
+    return HintOutcome("hint", next(t for t in result.trace if t.step == hint.step), False)
+
+
+def get_hint(session: Session, slug: str, request: HintRequest) -> HintResponse:
+    p = load_published(session, slug)
+    _require_version(p, request.version)
+    _validate_ids(p, list(request.placed.items()), "placed marks")
+    _validate_ids(p, [tuple(x) for x in request.ruled_out], "crossed-out marks")
+    outcome = compute_hint(p, dict(request.placed), {tuple(x) for x in request.ruled_out})
+
+    if outcome.status == "conflict":
+        return HintResponse(
+            status="conflict",
+            message="One of your marks contradicts something the clues prove. Here is the deduction:",
+            hint=_detail(p, outcome.entry),
+        )
+    if outcome.status == "none":
+        if outcome.fully_forced:
             message = ("Your marks already include everything the clues prove. "
                        "Fill in any remaining cells and check your answer.")
         else:
             message = ("No further step follows directly from the clues and your marks. "
                        "The rest needs reasoning by cases (try an assumption and look for a contradiction).")
         return HintResponse(status="none", message=message, hint=None)
-    entry = next(t for t in result.trace if t.step == hint.step)
-    verb = "rules out" if hint.kind == "elimination" else "places"
+    verb = "rules out" if outcome.entry.kind == "elimination" else "places"
     return HintResponse(status="hint", message=f"Here is a step the clues prove ({verb} one cell).",
-                        hint=_detail(p, entry))
+                        hint=_detail(p, outcome.entry))

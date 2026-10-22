@@ -1,0 +1,380 @@
+{
+  "slug": "wexcombe-sapphire",
+  "title": "The Wexcombe Sapphire",
+  "summary": "A sapphire vanishes from a locked case during a dinner party when the lights fail for one minute.",
+  "setting_label": "Country house",
+  "difficulty": "easy",
+  "version": 1,
+  "verified": "UNIQUE",
+  "premise": "Lady Imelda Wexcombe invited four guests to dinner to show them the family sapphire before its sale. At 22:00 a fuse tripped and the house went dark for less than a minute. When the lights returned, the library display case stood open and empty.",
+  "objectives": [
+    "Work out where each guest was at 22:00.",
+    "Work out the order in which the guests arrived.",
+    "Name the guest who took the sapphire."
+  ],
+  "setting": "Wexcombe House, a rain-soaked country house, on a Saturday evening in October.",
+  "suspect_category": "suspect",
+  "locations": [
+    {
+      "id": "hall",
+      "name": "Entrance hall",
+      "description": "Where the doorman greets guests and the coat check stands."
+    },
+    {
+      "id": "library",
+      "name": "Library",
+      "description": "Home of the sapphire's display case and the desk that holds its key."
+    },
+    {
+      "id": "conservatory",
+      "name": "Conservatory",
+      "description": "Glasshouse full of orchids, the only flowers in bloom this month."
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "description": "Warm, busy, and run by the cook, Mrs Pell."
+    },
+    {
+      "id": "terrace",
+      "name": "Terrace",
+      "description": "Stone terrace, wet from the evening rain; the smokers' retreat."
+    }
+  ],
+  "suspects": [
+    {
+      "id": "delphine",
+      "name": "Delphine Moreau",
+      "occupation": "Art dealer",
+      "description": "Sharp-eyed and impatient; she hoped to broker the sapphire's sale herself.",
+      "attributes": [
+        {
+          "label": "Age",
+          "value": "52"
+        },
+        {
+          "label": "Known to host",
+          "value": "Twenty years"
+        }
+      ],
+      "alibi": "\"I was in the conservatory, away from all that chatter.\"",
+      "statement": null
+    },
+    {
+      "id": "rufus",
+      "name": "Rufus Hale",
+      "occupation": "Retired yacht broker",
+      "description": "Genial, loud, and never far from a cigar.",
+      "attributes": [
+        {
+          "label": "Age",
+          "value": "67"
+        },
+        {
+          "label": "Habit",
+          "value": "Smokes cigars outdoors"
+        }
+      ],
+      "alibi": "\"On the terrace with a cigar, rain or no rain.\"",
+      "statement": null
+    },
+    {
+      "id": "priya",
+      "name": "Priya Nandakumar",
+      "occupation": "Gem appraiser",
+      "description": "Hired to value the sapphire; the only guest who had handled it.",
+      "attributes": [
+        {
+          "label": "Age",
+          "value": "38"
+        },
+        {
+          "label": "Footwear",
+          "value": "Satin evening shoes"
+        }
+      ],
+      "alibi": "\"I was admiring the orchids in the conservatory.\"",
+      "statement": null
+    },
+    {
+      "id": "tobias",
+      "name": "Tobias Wren",
+      "occupation": "The host's nephew",
+      "description": "Charming, perpetually hungry, and perpetually short of money.",
+      "attributes": [
+        {
+          "label": "Age",
+          "value": "26"
+        },
+        {
+          "label": "Came from",
+          "value": "The railway station"
+        }
+      ],
+      "alibi": "\"Raiding the kitchen. Ask Mrs Pell.\"",
+      "statement": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "cook",
+      "title": "The cook's statement",
+      "kind": "testimony",
+      "description": "Mrs Pell: \"Master Tobias was here picking at the trifle when the lights went. I had my hand on his collar.\"",
+      "location_id": "kitchen",
+      "suspect_ids": [
+        "tobias"
+      ],
+      "event_ids": [],
+      "constraint_ids": [
+        "c1"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "guestbook",
+      "title": "The guest book",
+      "kind": "document",
+      "description": "Guests sign on arrival. Delphine Moreau's signature is the last of the evening.",
+      "location_id": "hall",
+      "suspect_ids": [
+        "delphine"
+      ],
+      "event_ids": [
+        "arrivals"
+      ],
+      "constraint_ids": [
+        "c2"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "doorman",
+      "title": "The doorman's notes",
+      "kind": "testimony",
+      "description": "\"The gentleman who later went out to smoke on the terrace came in right behind Mr Wren.\"",
+      "location_id": "hall",
+      "suspect_ids": [
+        "tobias"
+      ],
+      "event_ids": [
+        "arrivals"
+      ],
+      "constraint_ids": [
+        "c3"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "coatcheck",
+      "title": "Coat-check tickets",
+      "kind": "record",
+      "description": "Tickets are handed out in arrival order. Rufus's ticket number is lower than Priya's.",
+      "location_id": "hall",
+      "suspect_ids": [
+        "rufus",
+        "priya"
+      ],
+      "event_ids": [
+        "arrivals"
+      ],
+      "constraint_ids": [
+        "c4"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "shoes",
+      "title": "Spotless evening shoes",
+      "kind": "physical",
+      "description": "Anyone who stood on the rain-soaked terrace came in with wet, gritty soles. Priya's satin shoes are spotless.",
+      "location_id": "terrace",
+      "suspect_ids": [
+        "priya"
+      ],
+      "event_ids": [],
+      "constraint_ids": [
+        "c5"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "pollen",
+      "title": "Orchid pollen",
+      "kind": "forensic",
+      "description": "Orange pollen from the conservatory orchids dusts the coat of the last guest to arrive; the butler hung that coat himself.",
+      "location_id": "conservatory",
+      "suspect_ids": [],
+      "event_ids": [],
+      "constraint_ids": [
+        "c6"
+      ],
+      "affects_solution": true
+    },
+    {
+      "id": "display-case",
+      "title": "The empty display case",
+      "kind": "physical",
+      "description": "Opened with the key from the library desk, not forced, during the 22:00 blackout. Only someone in the library could have done it.",
+      "location_id": "library",
+      "suspect_ids": [],
+      "event_ids": [
+        "viewing",
+        "blackout"
+      ],
+      "constraint_ids": [],
+      "affects_solution": false
+    },
+    {
+      "id": "glass",
+      "title": "A broken wine glass",
+      "kind": "physical",
+      "description": "Knocked over in the hall when the lights went out. It says nothing about who was where.",
+      "location_id": "hall",
+      "suspect_ids": [],
+      "event_ids": [
+        "blackout"
+      ],
+      "constraint_ids": [],
+      "affects_solution": false
+    }
+  ],
+  "timeline": [
+    {
+      "id": "arrivals",
+      "time": "19:00",
+      "sequence": 1,
+      "title": "Guests arrive, one at a time",
+      "description": "Four guests arrive between 19:00 and 20:00. The order is part of the investigation.",
+      "location_id": "hall",
+      "suspect_ids": [],
+      "certainty": "confirmed"
+    },
+    {
+      "id": "viewing",
+      "time": "21:30",
+      "sequence": 2,
+      "title": "The sapphire is shown",
+      "description": "Lady Wexcombe shows the sapphire to all four guests, then locks it in the library case.",
+      "location_id": "library",
+      "suspect_ids": [
+        "delphine",
+        "rufus",
+        "priya",
+        "tobias"
+      ],
+      "certainty": "confirmed"
+    },
+    {
+      "id": "disperse",
+      "time": "21:50",
+      "sequence": 3,
+      "title": "Guests disperse",
+      "description": "The guests drift off to different rooms.",
+      "location_id": null,
+      "suspect_ids": [],
+      "certainty": "estimated"
+    },
+    {
+      "id": "blackout",
+      "time": "22:00",
+      "sequence": 4,
+      "title": "The lights fail",
+      "description": "A fuse trips for under a minute. When the lights return, the case is open and empty.",
+      "location_id": "library",
+      "suspect_ids": [],
+      "certainty": "confirmed"
+    },
+    {
+      "id": "alarm",
+      "time": "22:05",
+      "sequence": 5,
+      "title": "The alarm is raised",
+      "description": "The butler finds the empty case and locks every door of the house.",
+      "location_id": null,
+      "suspect_ids": [],
+      "certainty": "confirmed"
+    },
+    {
+      "id": "exit",
+      "time": null,
+      "sequence": null,
+      "title": "The thief leaves the library",
+      "description": "Sometime after 22:00 the thief slipped out of the library. Nobody saw it, and its timing is unknown.",
+      "location_id": "library",
+      "suspect_ids": [],
+      "certainty": "unknown"
+    }
+  ],
+  "relationships": [
+    {
+      "a": "tobias",
+      "b": "priya",
+      "kind": "Recommended",
+      "description": "Tobias recommended Priya to his aunt as an appraiser."
+    },
+    {
+      "a": "delphine",
+      "b": "rufus",
+      "kind": "Former partners",
+      "description": "Delphine and Rufus once ran a gallery together and parted on bad terms."
+    }
+  ],
+  "questions": [
+    {
+      "category": "room",
+      "category_name": "Room at 22:00",
+      "prompt": "Where was each guest at 22:00?",
+      "ordered": false,
+      "options": [
+        {
+          "id": "library",
+          "name": "Library"
+        },
+        {
+          "id": "conservatory",
+          "name": "Conservatory"
+        },
+        {
+          "id": "kitchen",
+          "name": "Kitchen"
+        },
+        {
+          "id": "terrace",
+          "name": "Terrace"
+        }
+      ]
+    },
+    {
+      "category": "arrival",
+      "category_name": "Arrival",
+      "prompt": "In what order did the guests arrive?",
+      "ordered": true,
+      "options": [
+        {
+          "id": "first",
+          "name": "1st to arrive"
+        },
+        {
+          "id": "second",
+          "name": "2nd to arrive"
+        },
+        {
+          "id": "third",
+          "name": "3rd to arrive"
+        },
+        {
+          "id": "fourth",
+          "name": "4th to arrive"
+        }
+      ]
+    }
+  ],
+  "culprit": {
+    "category": "room",
+    "entity": "library",
+    "entity_name": "Library",
+    "question": "Who took the Wexcombe Sapphire?",
+    "rule": "The case was opened with the library key during the blackout, so the guest in the library at 22:00 is the thief."
+  }
+}
