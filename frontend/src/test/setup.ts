@@ -4,8 +4,11 @@ import { afterEach } from "vitest";
 
 import { setCsrfToken, setUnauthorizedHandler } from "../api/http";
 
-// Waiting longer never changes what a test checks; it only keeps a slow,
-// busy machine from failing tests that are correct (saves are debounced).
+// Upper bound for findBy*/waitFor. Account progress is saved after a 1.2 s
+// pause (SAVE_DELAY_MS), longer than Testing Library's 1 s default, so tests
+// that wait for a save need more. It is only a ceiling: passing tests return as
+// soon as their condition holds. Tests must not depend on machine speed;
+// timing rules themselves are tested with fake timers (useSyncedProgress.test.ts).
 configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {

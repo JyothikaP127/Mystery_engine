@@ -10,6 +10,9 @@ Security rules kept here:
 * A password change revokes every session of the account, then signs the
   current browser in again with a new session.
 * Rate-limit counters are rows in PostgreSQL, so every worker shares them.
+  A slot is reserved atomically *before* the slow password check and given
+  back on success, so a burst of simultaneous guesses cannot slip past the
+  limit (each guess must win its own slot first).
 * Passwords, session ids, and CSRF tokens are never logged.
 """
 
@@ -126,15 +129,6 @@ def _too_many(retry_after: int) -> AppError:
                     {"retry_after_seconds": retry_after}, headers={"Retry-After": str(retry_after)})
 
 
-def _blocked(db: Session, bucket: str, limit: int, window: timedelta) -> int | None:
-    """Seconds until the bucket opens again, or None if it is open."""
-    row = db.execute(select(AuthRateLimit.count, AuthRateLimit.window_start)
-                     .where(AuthRateLimit.bucket == bucket)).one_or_none()
-    if row is None or row.window_start <= now() - window or row.count < limit:
-        return None
-    return _retry_after(row.window_start, window)
-
-
 def _hit(db: Session, bucket: str, window: timedelta) -> tuple[int, object]:
     """Count one event atomically (one statement, safe across workers)."""
     t = now()
@@ -149,6 +143,24 @@ def _hit(db: Session, bucket: str, window: timedelta) -> tuple[int, object]:
     return row.count, row.window_start
 
 
+def _reserve(db: Session, bucket: str, limit: int, window: timedelta) -> None:
+    """Take one attempt from the bucket, or refuse with 429 if it is used up.
+
+    The increment and the check are one atomic statement, committed before any
+    slow work, so simultaneous requests each see a distinct count.
+    """
+    count, started = _hit(db, bucket, window)
+    db.commit()
+    if count > limit:
+        raise _too_many(_retry_after(started, window))
+
+
+def _release(db: Session, bucket: str) -> None:
+    """Give back one reserved attempt (used after a success)."""
+    db.execute(update(AuthRateLimit).where(AuthRateLimit.bucket == bucket, AuthRateLimit.count > 0)
+               .values(count=AuthRateLimit.count - 1))
+
+
 def _reset(db: Session, bucket: str) -> None:
     db.execute(delete(AuthRateLimit).where(AuthRateLimit.bucket == bucket))
 
@@ -159,16 +171,12 @@ def _purge_old_counters(db: Session) -> None:
 
 def _check_password_attempts(db: Session, settings: Settings, user_id: str) -> str:
     bucket = bucket_key("password-user", user_id)
-    retry = _blocked(db, bucket, settings.auth_max_failures_per_account,
-                     timedelta(minutes=settings.auth_window_minutes))
-    if retry:
-        raise _too_many(retry)
+    _reserve(db, bucket, settings.auth_max_failures_per_account, timedelta(minutes=settings.auth_window_minutes))
     return bucket
 
 
-def _password_failed(db: Session, settings: Settings, bucket: str, field: str) -> AppError:
-    _hit(db, bucket, timedelta(minutes=settings.auth_window_minutes))
-    db.commit()
+def _password_failed(field: str) -> AppError:
+    # The attempt was already counted by _check_password_attempts.
     return _field_errors({field: "That password is not correct."})
 
 
@@ -260,11 +268,9 @@ def login(db: Session, settings: Settings, *, email: str, password: str, client:
     window = timedelta(minutes=settings.auth_window_minutes)
     account_bucket = bucket_key("login-account", email)
     client_bucket = bucket_key("login-client", client)
-    for bucket, limit in ((account_bucket, settings.auth_max_failures_per_account),
-                          (client_bucket, settings.auth_max_failures_per_client)):
-        retry = _blocked(db, bucket, limit, window)
-        if retry:
-            raise _too_many(retry)
+    # Reserve an attempt in both buckets before the (slow) password check.
+    _reserve(db, account_bucket, settings.auth_max_failures_per_account, window)
+    _reserve(db, client_bucket, settings.auth_max_failures_per_client, window)
 
     user = None
     if email and len(email) <= EMAIL_MAX:
@@ -272,13 +278,13 @@ def login(db: Session, settings: Settings, *, email: str, password: str, client:
     # verify_password does the same work when user is None.
     valid = verify_password(user.password_hash if user else None, password[:PASSWORD_MAX * 4])
     if not valid or user is None or user.status != "active":
-        _hit(db, account_bucket, window)
-        _hit(db, client_bucket, window)
-        _purge_old_counters(db)
+        _purge_old_counters(db)  # the failure itself is already counted
         db.commit()
         raise AppError(401, "invalid_credentials", "The email address or password is incorrect.")
 
+    # Success: this account starts afresh, and the client gets its slot back.
     _reset(db, account_bucket)
+    _release(db, client_bucket)
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(password)
     revoke_token(db, previous_token)
@@ -316,7 +322,7 @@ def change_password(db: Session, settings: Settings, user: User, *, current_pass
                     new_password: str) -> IssuedSession:
     bucket = _check_password_attempts(db, settings, user.id)
     if not verify_password(user.password_hash, current_password[:PASSWORD_MAX * 4]):
-        raise _password_failed(db, settings, bucket, "current_password")
+        raise _password_failed("current_password")
     if problem := password_problem(new_password, user.email):
         raise _field_errors({"new_password": problem})
     if new_password == current_password:
@@ -340,7 +346,7 @@ def delete_account(db: Session, settings: Settings, user: User, *, password: str
     """
     bucket = _check_password_attempts(db, settings, user.id)
     if not verify_password(user.password_hash, password[:PASSWORD_MAX * 4]):
-        raise _password_failed(db, settings, bucket, "password")
+        raise _password_failed("password")
     _reset(db, bucket)
     db.execute(delete(User).where(User.id == user.id))  # ON DELETE CASCADE removes owned rows
     db.commit()

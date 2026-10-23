@@ -36,12 +36,15 @@ describe("Case progress for a signed-in player", () => {
     const { requests } = await openCase({ [LOAD]: () => json(open), [SAVE]: echo });
     const notes = await screen.findByLabelText("Case notes");
     await user.type(notes, " Ask the cook.");
-    await waitFor(() => expect(requests.some((r) => r.method === "PUT")).toBe(true), { timeout: 5000 });
-    const put = requests.find((r) => r.method === "PUT")!;
-    expect(put.headers["X-CSRF-Token"]).toBe(CSRF);
+    // Wait for the save that holds the finished text: a slow machine may save part-way through typing.
+    const puts = () => requests.filter((r) => r.method === "PUT");
+    const notesOf = (r: RecordedRequest | undefined) => (r?.body as { state: { notes: string } } | undefined)?.state.notes;
+    await waitFor(() => expect(notesOf(puts().at(-1))).toBe("Check the conservatory. Ask the cook."));
+    const put = puts().at(-1)!;
+    expect(puts().every((r) => r.headers["X-CSRF-Token"] === CSRF)).toBe(true);
+    expect((puts()[0]!.body as { revision: number }).revision).toBe(1);
     const body = put.body as { version: number; revision: number; state: Record<string, unknown> };
     expect(body.version).toBe(1);
-    expect(body.revision).toBe(1);
     expect(Object.keys(body.state).sort()).toEqual(["draft", "facts", "hypotheses", "notes"]);
     expect(body.state.notes).toBe("Check the conservatory. Ask the cook.");
     expect(body.state.hypotheses).toEqual(solved.state.hypotheses); // snake_case on the wire

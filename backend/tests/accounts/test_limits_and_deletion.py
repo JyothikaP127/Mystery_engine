@@ -1,5 +1,7 @@
 """Rate limiting (shared through PostgreSQL) and account deletion."""
 
+import threading
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -133,3 +135,78 @@ def test_account_deletion_removes_owned_data_and_keeps_shared_content(browser, e
     assert browser().post("/api/auth/login", json={"email": acct.email, "password": PASSWORD}).status_code == 401
     # The email address can be registered again afterwards.
     register(browser(), acct.email)
+
+
+# ------------------------------------------------- concurrency (Phase 7 review)
+
+
+def _burst(apps_factory, n, request):
+    """Send n requests at the same moment from separate clients; return their status codes."""
+    clients = [apps_factory(i) for i in range(n)]
+    barrier = threading.Barrier(n)
+    codes = []
+
+    def run(i):
+        barrier.wait()
+        codes.append(request(clients[i], i).status_code)
+
+    threads = [threading.Thread(target=run, args=(i,)) for i in range(n)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    return codes
+
+
+def test_parallel_wrong_passwords_cannot_exceed_the_account_limit(strict_apps, engine):
+    """Regression: the limit used to be checked before, and counted after, the slow password
+    check, so a burst of simultaneous guesses all got through."""
+    w1, w2 = strict_apps
+    acct = register(w1)
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE auth_rate_limits"))
+    apps = [w1.app, w2.app]
+    opened = []
+
+    def client(i):
+        c = TestClient(apps[i % 2])
+        c.__enter__()
+        opened.append(c)
+        return c
+
+    try:
+        codes = _burst(client, 12, lambda c, i: _login(c, acct.email, f"parallel guess {i}"))
+    finally:
+        for c in opened:
+            c.__exit__(None, None, None)
+    assert codes.count(401) <= 3, codes  # the account limit is 3 failures
+    assert set(codes) <= {401, 429}
+
+
+def test_parallel_wrong_current_passwords_are_limited_too(strict_apps, engine):
+    w1, _ = strict_apps
+    acct = register(w1)
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE auth_rate_limits"))
+    # Each "device" is a separate session of the same account.
+    devices = []
+
+    def client(i):
+        c = TestClient(w1.app)
+        c.__enter__()
+        devices.append(c)
+        return acct.sign_in_again(c)
+
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE auth_rate_limits"))
+    accounts = [client(i) for i in range(8)]
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE auth_rate_limits"))
+    try:
+        codes = _burst(lambda i: accounts[i], 8, lambda a, i: a.client.post(
+            "/api/account/password", json={"current_password": f"bad guess {i}x", "new_password": "new password 123"},
+            headers=a.h))
+    finally:
+        for c in devices:
+            c.__exit__(None, None, None)
+    assert codes.count(422) <= 3, codes

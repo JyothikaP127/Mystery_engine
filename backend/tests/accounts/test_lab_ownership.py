@@ -163,7 +163,8 @@ def test_two_simultaneous_claims_have_exactly_one_winner(browser, engine):
 
 
 def test_lab_stays_off_in_production_even_when_signed_in(seeded, db_url):
-    app = create_app(make_settings(database_url=db_url, app_env="production", session_cookie_secure=True, **RELAXED))
+    app = create_app(make_settings(database_url=db_url, app_env="production", cors_origins="https://testserver",
+                                   session_cookie_secure=True, **RELAXED))
     with TestClient(app, base_url="https://testserver") as c:
         acct = register(c)
         assert c.get("/api/lab/drafts").status_code == 404

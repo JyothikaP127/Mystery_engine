@@ -39,3 +39,5 @@ Desktop.ini
 
 # Claude Code session exports (transcript.html is committed deliberately)
 transcript.md
+test-results/
+playwright-report/

@@ -1,7 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -21,6 +21,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
+      // Playwright end-to-end specs run with `npm run e2e`, not Vitest.
+      exclude: [...configDefaults.exclude, "e2e/**"],
       restoreMocks: true,
       // Generous: the first render in a file can be slow on a busy machine.
       testTimeout: 20_000,

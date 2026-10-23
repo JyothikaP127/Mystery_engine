@@ -8,11 +8,36 @@ It will have three connected experiences:
 - **Detective Mysteries:** original fictional cases with suspects, evidence, timelines, and a final accusation.
 - **Mystery Lab:** create puzzles, check them for contradictions, and confirm they have exactly one solution.
 
-> **Status: Phase 6 (accounts and saved progress).** All three experiences are in place, and players can now create an account to save their progress across devices and own their Lab drafts. Playing without an account still works. AI assistance and deployment come later; see [Roadmap](#roadmap).
+> **Status: Phase 7 (end-to-end tests, security review, deployment readiness).** All three experiences and accounts are in place and verified end to end in a real browser. A production configuration (one container, one origin) is ready and tested locally, but **the application is not deployed**: no hosting account or production database was available. See [`docs/deployment.md`](docs/deployment.md).
 
 ---
 
 ## What works now
+
+### Phase 7: end-to-end tests, security review, deployment readiness
+
+- **End-to-end tests** (`npm run e2e`, Playwright) drive a real browser against the real API and a disposable PostgreSQL database, at 1280 px and 375 px. The app runs in **production mode** through the real start-up path. Journeys covered:
+  1. sign-up, refresh, and sign-out;
+  2. Arena progress on two devices, then solving;
+  3. a detective case from notes to accusation;
+  4. Lab publishing, which is refused unless the puzzle is proven unique;
+  5. privacy between accounts;
+  6. claiming an edit-key draft;
+  7. stale saves;
+  8. session revocation and account deletion.
+
+  Each journey checks what the server stored.
+- **Security review** with fixes and regression tests ([`docs/security.md`](docs/security.md)):
+  - a race in the sign-in rate limits;
+  - production silently trusting the development origin;
+  - memory exhaustion from parallel password hashing;
+  - strict security headers (CSP, framing, HSTS).
+- **Deployment readiness** ([`docs/deployment.md`](docs/deployment.md)):
+  - a `Dockerfile` that serves the API and the built frontend from one origin;
+  - `backend/scripts/start.py` (validate settings, migrate, seed, serve);
+  - a Render Blueprint (`render.yaml`);
+  - stricter production settings.
+- **Stable tests:** two frontend tests depended on typing speed. They were fixed, and the save timing is now tested with fake timers.
 
 ### Phase 6: accounts and saved progress (`/register`, `/signin`, `/account`)
 
@@ -98,7 +123,7 @@ Browser ──► Vite dev server (localhost:5173) ──/api proxy──► Fas
 ```
 
 - In **development**, the browser only talks to the Vite dev server. Vite forwards `/api/*` to FastAPI, so no CORS setup is needed locally.
-- In **production**, the frontend is built into static files and calls the API at `VITE_API_BASE_URL`. FastAPI only allows the origins listed in `CORS_ORIGINS`.
+- In **production**, one container serves the API under `/api` and the built frontend everywhere else, so both share one origin (`FRONTEND_DIST`; see [`docs/deployment.md`](docs/deployment.md)). `CORS_ORIGINS` must list that `https://` origin explicitly.
 - The solver (`backend/solver/`) is a separate, pure Python package with no web or database code, so it can be tested on its own. Later phases call it from FastAPI routes.
 
 ### Repository layout
@@ -163,7 +188,13 @@ frontend/
   vite.config.ts         # dev proxy and Vitest config
   package.json / package-lock.json
   .env.example
-.github/workflows/ci.yml
+  e2e/                   # Playwright end-to-end journeys, global setup (starts/stops the server)
+  playwright.config.ts
+backend/scripts/start.py       # production start: validate settings, migrate, seed, serve
+backend/scripts/e2e_server.py  # the same start path on the disposable test database, for e2e
+Dockerfile, .dockerignore      # one production image (frontend build + API)
+render.yaml                    # optional Render Blueprint (no secrets, no database)
+.github/workflows/ci.yml       # backend, frontend, and end-to-end jobs
 ```
 
 ## Prerequisites (Windows)
@@ -337,15 +368,27 @@ Then open **http://localhost:5173**.
 ```powershell
 npm test            # run tests once
 npm run test:watch  # rerun tests on save
-npm run typecheck   # TypeScript only
+npm run typecheck   # TypeScript only (app and end-to-end tests)
 npm run build       # type-check + production build into frontend/dist
 npm run preview     # serve the production build locally
+npm run e2e         # build, then run the end-to-end journeys (needs the test database; see below)
 ```
+
+**End-to-end** (from `frontend/`): `npm run e2e`.
+- **What it starts:** it builds the frontend, then `e2e/global-setup.ts` starts `backend/scripts/e2e_server.py`. That script:
+  - refuses any database not named `*_test`;
+  - migrates the test database and **empties** it;
+  - runs the production start path, in production mode with the Lab enabled deliberately, on http://127.0.0.1:8123.
+- **Browser:** locally it uses the installed Google Chrome.
+- **Results:** the 13 tests run at 1280 px and 375 px (26 in total), in about 2 minutes.
+- **Never run it at the same time as the backend `pytest` suite:** both use the test database.
+- **Server log:** `frontend/test-results/e2e-server.log`.
 
 **CI** (`.github/workflows/ci.yml`) runs on every push to `main` and on every pull request:
 
 - **Backend:** Python 3.11 and 3.12 against a `postgres:18` service container. It applies migrations, then runs all tests, including integration tests.
 - **Frontend:** Node 22 and 24. It runs `npm ci`, the tests, and the build.
+- **End-to-end:** after both pass, Playwright's Chromium runs `npm run e2e` against a fresh `postgres:18` container. Traces of failed tests are kept as an artifact.
 
 CI uses throwaway credentials that exist only inside the container. It never deploys.
 
@@ -359,6 +402,8 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 | Lab says **"This browser does not hold the edit key"** | Anonymous drafts can only be opened in the browser that created them (the key is in this site's local storage). If the draft belongs to your account, sign in. To keep an anonymous draft in your account, open the Lab in its original browser while signed in and choose **Claim to my account**. |
 | **"Too many attempts"** when signing in | Too many failed sign-ins for that email or from this computer. Wait for the time shown (15 minutes by default). |
 | Signed out unexpectedly / **"Your session has ended"** | The session expired (14 days), you signed out elsewhere, or your password was changed on another device. Sign in again. Unsaved changes stay on the open page until you leave it. |
+| `npm run e2e`: **"Port 8123 is already in use"** | An earlier end-to-end server is still running. Stop it (Task Manager: the `python` process running `e2e_server.py`), or set `E2E_PORT` to another port. |
+| `npm run e2e`: **"e2e server exited early"** | Read `frontend/test-results/e2e-server.log`. Usually the test database isn't configured (`TEST_DB_NAME` in `backend/.env`) or `npm run build` failed. |
 | Sign-in works locally but **not in production** | Production requires HTTPS (the session cookie is `Secure`) and the frontend origin in `CORS_ORIGINS`. See [`docs/accounts.md`](docs/accounts.md#local-http-versus-production-https). |
 | "Forgot password" | Password reset by email is not available yet; no email service is configured. |
 | `/api/lab/...` returns **404** in production | The Lab is off in production unless `LAB_ENABLED=true`. |
@@ -383,6 +428,6 @@ Planned but **not yet implemented**:
 
 - **Optional AI assistance** (deferred from Phase 6). The solver's results would always take priority.
 - **Email-based features:** password reset and email verification, once an email provider is chosen.
-- **Phase 7:** end-to-end tests, security review, deployment (Render + Neon candidates), public demo.
+- **Going live:** needs a hosting account, a production PostgreSQL database, and the public origin. The steps are in [`docs/deployment.md`](docs/deployment.md#what-is-needed-to-go-live).
 
-Phases 1–6 (foundation, solver, Logic Puzzle Arena, Detective Mysteries, Mystery Lab, accounts and saved progress) are done. AI features and deployment do not exist yet.
+Phases 1–7 (foundation, solver, Logic Puzzle Arena, Detective Mysteries, Mystery Lab, accounts and saved progress, end-to-end tests and security review) are done. The application is **not deployed**, and AI features do not exist.

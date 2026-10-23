@@ -13,8 +13,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
+from app.core.headers import SecurityHeadersMiddleware
 from app.core.limits import BodySizeLimitMiddleware
 from app.core.origin import OriginCheckMiddleware
+from app.core.spa import mount_frontend
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 
@@ -64,6 +66,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "Authorization", "X-Lab-Token", "X-CSRF-Token"],
     )
+    # Outermost: every response, including errors and 413s, gets the headers.
+    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.app_env == "production")
     register_error_handlers(app)
     app.include_router(api_router)
+    if settings.frontend_dist:
+        mount_frontend(app, settings.frontend_dist)  # after the API, so /api routes win
     return app

@@ -99,13 +99,13 @@ def test_session_cookie_defaults_follow_the_environment():
     dev = make_settings(app_env="development")
     assert dev.cookie_secure is False and dev.session_cookie_samesite == "lax"
     assert dev.session_ttl_hours == 336 and dev.session_cookie_name == "mystery_session"
-    assert make_settings(app_env="production").cookie_secure is True
+    assert make_settings(app_env="production", cors_origins="https://example.org").cookie_secure is True
     assert make_settings(app_env="development", session_cookie_secure=True).cookie_secure is True
 
 
 def test_production_refuses_insecure_session_cookies():
     with pytest.raises(ValueError, match="SESSION_COOKIE_SECURE"):
-        make_settings(app_env="production", session_cookie_secure=False)
+        make_settings(app_env="production", cors_origins="https://example.org", session_cookie_secure=False)
 
 
 def test_samesite_none_requires_a_secure_cookie():
@@ -120,3 +120,53 @@ def test_samesite_none_requires_a_secure_cookie():
 def test_session_settings_are_bounded(field, value):
     with pytest.raises(ValueError):
         make_settings(**{field: value})
+
+
+# ------------------------------------------------------- production (Phase 7)
+
+
+def test_production_requires_explicit_https_origins():
+    """Regression: production used to fall back to the development origin http://localhost:5173."""
+    with pytest.raises(ValueError, match="CORS_ORIGINS explicitly"):
+        make_settings(app_env="production")
+    for bad in ("http://example.org", "https://example.org,http://localhost:5173", " , "):
+        with pytest.raises(ValueError, match="https://"):
+            make_settings(app_env="production", cors_origins=bad)
+    ok = make_settings(app_env="production", cors_origins="https://example.org, https://www.example.org")
+    assert ok.cors_origin_list == ["https://example.org", "https://www.example.org"]
+    assert ok.cookie_secure and not ok.lab_active
+
+
+def test_development_defaults_stay_convenient():
+    dev = make_settings(app_env="development")
+    assert dev.cors_origin_list == ["http://localhost:5173"] and dev.lab_active and not dev.cookie_secure
+
+
+def test_password_hashing_is_capped_in_parallel(monkeypatch):
+    """At most MAX_CONCURRENT_HASHES Argon2 computations run at once (memory bound)."""
+    import threading
+    import time
+
+    from app.core import security
+
+    active = peak = 0
+    lock = threading.Lock()
+
+    class SlowHasher:
+        def verify(self, stored, password):
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+            time.sleep(0.05)
+            with lock:
+                active -= 1
+            return True
+
+    monkeypatch.setattr(security, "_hasher", SlowHasher())
+    threads = [threading.Thread(target=security.verify_password, args=("h", "p")) for _ in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert 1 <= peak <= security.MAX_CONCURRENT_HASHES

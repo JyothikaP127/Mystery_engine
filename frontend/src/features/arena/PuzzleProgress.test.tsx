@@ -40,21 +40,36 @@ describe("Arena progress for a signed-in player", () => {
     expect(screen.getByText("Checks").nextSibling).toHaveTextContent("1");
   });
 
-  it("saves edits after a pause, with the revision and CSRF token, and shows the states", async () => {
+  it("saves edits with the revision and CSRF token, and shows the states", async () => {
     const user = userEvent.setup();
-    const { requests } = await openSignedIn({ [LOAD]: () => json(saved), [SAVE]: echo(2) });
+    // The first save is held open until the test releases it, so the in-between
+    // state is observable however fast or slow the machine is.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const { requests } = await openSignedIn({
+      [LOAD]: () => json(saved),
+      [SAVE]: [async (req) => (await gate, echo(2)(req)), echo(2)],
+    });
     await screen.findByRole("button", { name: "Alice and Cat: ruled out" });
     cell("Bob", "Fish").focus();
     await user.keyboard("n");
     await user.keyboard("{Backspace}");
     await user.keyboard("n");
-    expect(saveStatus()).toHaveTextContent(/Unsaved changes|Saving/);
-    await waitFor(() => expect(saveStatus()).toHaveTextContent("Saved to your account"), { timeout: 5000 });
+    await waitFor(() => expect(saveStatus()).toHaveTextContent(/Unsaved changes|Saving/));
+    expect(saveStatus()).not.toHaveTextContent("Saved to your account"); // the first save cannot have finished
+    release();
+    // All edits are done, so "Saved" now means the final state is saved.
+    await waitFor(() => expect(saveStatus()).toHaveTextContent("Saved to your account"));
+    // How many saves a burst makes depends on typing speed, so it is not asserted
+    // here; batching is tested deterministically (fake timers) in useSyncedProgress.test.ts.
     const puts = requests.filter((r) => r.method === "PUT");
-    expect(puts).toHaveLength(1); // one request for the burst of edits
-    expect(puts[0]!.headers["X-CSRF-Token"]).toBe(CSRF);
-    expect(puts[0]!.body).toMatchObject({ version: 1, revision: 1 });
-    expect((puts[0]!.body as { state: { marks: Record<string, unknown> } }).state.marks["fish|bob"]).toEqual({ value: "no", source: "player" });
+    expect(puts.length).toBeGreaterThanOrEqual(1);
+    expect(puts.length).toBeLessThanOrEqual(3);
+    puts.forEach((put, i) => {
+      expect(put.headers["X-CSRF-Token"]).toBe(CSRF);
+      expect(put.body).toMatchObject({ version: 1, revision: i === 0 ? 1 : 2 }); // each save builds on the last
+    });
+    expect((puts.at(-1)!.body as { state: { marks: Record<string, unknown> } }).state.marks["fish|bob"]).toEqual({ value: "no", source: "player" });
   });
 
   it("keeps work on screen when a save fails, and retries", async () => {

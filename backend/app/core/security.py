@@ -18,12 +18,19 @@ import hashlib
 import hmac
 import re
 import secrets
+import threading
 from datetime import UTC, datetime
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 _hasher = PasswordHasher(time_cost=2, memory_cost=19_456, parallelism=1, hash_len=32, salt_len=16)
+
+# Each Argon2 computation needs ~19 MiB. Without a cap, a burst of sign-ins
+# (up to the server's 40 worker threads) could need ~760 MiB and exhaust a
+# small instance. Extra requests wait their turn instead.
+MAX_CONCURRENT_HASHES = 4
+_hash_slots = threading.BoundedSemaphore(MAX_CONCURRENT_HASHES)
 
 # Used to spend the same time on "unknown account" as on "wrong password".
 _DUMMY_HASH = _hasher.hash(secrets.token_urlsafe(16))
@@ -37,13 +44,15 @@ def now() -> datetime:
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _hash_slots:
+        return _hasher.hash(password)
 
 
 def verify_password(stored_hash: str | None, password: str) -> bool:
     """True only for a correct password. Always does the full amount of work."""
     try:
-        return _hasher.verify(stored_hash or _DUMMY_HASH, password) and stored_hash is not None
+        with _hash_slots:
+            return _hasher.verify(stored_hash or _DUMMY_HASH, password) and stored_hash is not None
     except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
 

@@ -1,0 +1,25 @@
+# Render Blueprint (optional). Nothing is deployed until someone connects
+# this repository to a Render account and applies the Blueprint.
+# See docs/deployment.md for the steps and every environment variable.
+#
+# The database is NOT defined here: provide any PostgreSQL 16+ database
+# (for example Neon) and paste its connection string as DATABASE_URL.
+services:
+  - type: web
+    name: mystery-engine
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free            # change only if you choose a paid plan yourself
+    autoDeploy: false     # deploy deliberately, after CI is green
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false       # secret: entered in the Render dashboard, never committed
+      - key: CORS_ORIGINS
+        sync: false       # the site's own https:// origin, e.g. https://mystery-engine.onrender.com
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"        # Render's proxy sets X-Forwarded-*; see the caveat in docs/deployment.md
+      - key: LAB_ENABLED
+        value: "false"    # set to "true" only if you deliberately want the Lab public
+      - key: WEB_CONCURRENCY
+        value: "1"

@@ -75,7 +75,7 @@ Cookies are sent automatically, so the API also has to check that state-changing
 
 ## Rate limiting
 
-The counters are rows in PostgreSQL (`auth_rate_limits`), updated with a single atomic `INSERT … ON CONFLICT` statement. Every worker and process shares them, and they survive restarts; there is no in-memory counter. Bucket names are SHA-256 hashes, so no email address or IP address is stored in clear.
+The counters are rows in PostgreSQL (`auth_rate_limits`), updated with a single atomic `INSERT … ON CONFLICT` statement. Each attempt **reserves** a slot before the password is checked (committed first), and a successful sign-in gives the slot back. Simultaneous guesses therefore cannot slip past the limit; this was a defect found and fixed in Phase 7 ([security.md](security.md)). Every worker and process shares them, and they survive restarts; there is no in-memory counter. Bucket names are SHA-256 hashes, so no email address or IP address is stored in clear.
 
 | What | Limit (defaults) | Result when exceeded |
 |---|---|---|

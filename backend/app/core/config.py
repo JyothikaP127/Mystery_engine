@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     auth_max_failures_per_client: int = Field(default=30, ge=1, le=100000)
     auth_max_registrations_per_client: int = Field(default=10, ge=1, le=100000)
 
+    # Optional: serve the built frontend (frontend/dist) from this app, so the
+    # site and the API share one origin. Used by the production container.
+    frontend_dist: str | None = None
+
     database_url: SecretStr | None = None
     db_host: str | None = None
     db_port: int = Field(default=5432, ge=1, le=65535)
@@ -90,6 +94,15 @@ class Settings(BaseSettings):
                 )
         if self.app_env == "production" and "*" in self.cors_origin_list:
             raise ValueError("CORS_ORIGINS must not contain '*' in production.")
+        if self.app_env == "production":
+            # The development default (http://localhost:5173) must never be
+            # trusted in production: origins have to be configured explicitly.
+            if "cors_origins" not in self.model_fields_set:
+                raise ValueError("Set CORS_ORIGINS explicitly in production (the site's https:// origin).")
+            insecure = [o for o in self.cors_origin_list if not o.startswith("https://")]
+            if insecure or not self.cors_origin_list:
+                raise ValueError("CORS_ORIGINS must list only https:// origins in production"
+                                 + (f"; not {', '.join(insecure)}." if insecure else "."))
         if "*" in self.cors_origin_list:
             # Cookies are sent with API requests, so the browser must only
             # share responses with listed origins.
