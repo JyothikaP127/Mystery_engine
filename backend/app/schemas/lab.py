@@ -76,12 +76,15 @@ class DraftOut(_Model):
     published_version: int | None
     based_on_slug: str | None
     updated_at: datetime
+    access: Literal["account", "edit_key"] = Field(
+        description="account: owned by the signed-in user; edit_key: an unowned draft opened with its key.")
 
 
 class DraftCreated(_Model):
     draft: DraftOut
-    # The edit key. Returned once; only its hash is stored on the server.
-    token: str
+    # The edit key for an anonymous draft. Returned once; only its hash is
+    # stored. Null for drafts created while signed in (they belong to the account).
+    token: str | None
 
 
 class DraftSummary(_Model):
@@ -94,6 +97,7 @@ class DraftSummary(_Model):
     published_slug: str | None
     published_version: int | None
     updated_at: datetime
+    access: Literal["account", "edit_key"]
 
 
 class DraftKey(_Model):
@@ -202,5 +206,5 @@ class GenerationReport(_Model):
 
 class GenerateResponse(_Model):
     draft: DraftOut
-    token: str
+    token: str | None
     report: GenerationReport

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pydantic
@@ -60,6 +61,8 @@ class LoadedCase:
     version: int
     dossier: CaseDossier
     puzzle: LoadedPuzzle  # formal logic (no solution)
+    case_id: int = 0
+    case_version_id: int = 0
 
     def evidence_for(self, constraint_id: str) -> list[str]:
         return [e.id for e in self.dossier.evidence if constraint_id in e.constraint_ids]
@@ -70,8 +73,8 @@ def _published_cases():
     Only selects public columns plus the formal definition (never the solution)."""
     return (
         select(
-            Case.slug, Case.title, Case.summary, Case.setting, Case.difficulty,
-            CaseVersion.version, CaseVersion.dossier,
+            Case.id.label("case_id"), Case.slug, Case.title, Case.summary, Case.setting, Case.difficulty,
+            CaseVersion.id.label("case_version_id"), CaseVersion.version, CaseVersion.dossier,
             PuzzleVersion.id.label("puzzle_version_id"), PuzzleVersion.puzzle_id, PuzzleVersion.version.label("pv"),
             PuzzleVersion.content_hash, PuzzleVersion.definition, PuzzleVersion.clues,
         )
@@ -94,7 +97,8 @@ def _to_loaded(row) -> LoadedCase:
         puzzle_type="grid", definition=definition, clues=list(row.clues),
     )
     return LoadedCase(slug=row.slug, title=row.title, summary=row.summary, setting=row.setting,
-                      difficulty=row.difficulty, version=row.version, dossier=dossier, puzzle=puzzle)
+                      difficulty=row.difficulty, version=row.version, dossier=dossier, puzzle=puzzle,
+                      case_id=row.case_id, case_version_id=row.case_version_id)
 
 
 def list_cases(session: Session, limit: int, offset: int) -> CaseList:
@@ -175,12 +179,22 @@ def _require_version(c: LoadedCase, version: int) -> None:
 # ---------------------------------------------------------------- accusation
 
 
-def accuse(session: Session, slug: str, request: CheckRequest) -> AccuseResponse:
+# Record callbacks for signed-in players (see app.services.progress).
+CaseAccuseRecorder = Callable[["LoadedCase", bool, int], None]
+CaseHintRecorder = Callable[["LoadedCase"], None]
+
+
+def accuse(session: Session, slug: str, request: CheckRequest,
+           record: CaseAccuseRecorder | None = None) -> AccuseResponse:
     c = load_case(session, slug)
     _require_version(c, request.version)
     full = validate_assignment(c.puzzle, request.assignment)
     verdict = check_assignment(c.puzzle.definition, full)
+    failed = set(verdict.failed_constraint_ids)
+    contradicted = 0 if verdict.valid else sum(1 for e in c.dossier.evidence if failed & set(e.constraint_ids))
     session.add(PuzzleAttempt(puzzle_version_id=c.puzzle.version_id, is_correct=verdict.valid))
+    if record is not None:
+        record(c, verdict.valid, contradicted)
     session.commit()
 
     if verdict.valid:
@@ -192,8 +206,6 @@ def accuse(session: Session, slug: str, request: CheckRequest) -> AccuseResponse
             contradicted_evidence_count=0, culprit_name=c.puzzle.entity_names[culprit_row],
             epilogue=c.dossier.epilogue,
         )
-    failed = set(verdict.failed_constraint_ids)
-    contradicted = sum(1 for e in c.dossier.evidence if failed & set(e.constraint_ids))
     noun = "piece of evidence contradicts" if contradicted == 1 else "pieces of evidence contradict"
     return AccuseResponse(
         correct=False,
@@ -229,12 +241,16 @@ def _hint_detail(c: LoadedCase, entry: TraceEntry) -> CaseHintDetail:
     )
 
 
-def get_hint(session: Session, slug: str, request: HintRequest) -> CaseHintResponse:
+def get_hint(session: Session, slug: str, request: HintRequest,
+             record: CaseHintRecorder | None = None) -> CaseHintResponse:
     c = load_case(session, slug)
     _require_version(c, request.version)
     _validate_ids(c.puzzle, list(request.placed.items()), "working theory")
     _validate_ids(c.puzzle, [tuple(x) for x in request.ruled_out], "ruled-out pairs")
     outcome = compute_hint(c.puzzle, dict(request.placed), {tuple(x) for x in request.ruled_out})
+    if record is not None and outcome.status == "hint":
+        record(c)
+        session.commit()
     if outcome.status == "conflict":
         return CaseHintResponse(
             status="conflict",

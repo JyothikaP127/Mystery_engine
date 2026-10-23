@@ -1,7 +1,10 @@
 import type { RouteObject } from "react-router";
 
+import { AccountPage } from "../features/account/AccountPage";
+import { SettingsPage } from "../features/account/SettingsPage";
 import { ArenaPage } from "../features/arena/ArenaPage";
 import { PuzzlePage } from "../features/arena/PuzzlePage";
+import { RegisterPage, SignInPage } from "../features/auth/SignInPage";
 import { CasePage } from "../features/cases/CasePage";
 import { CasesPage } from "../features/cases/CasesPage";
 import { LabEditor } from "../features/lab/LabEditor";
@@ -21,6 +24,10 @@ export const routes: RouteObject[] = [
       { path: "cases/:slug", element: <CasePage /> },
       { path: "lab", element: <LabPage /> },
       { path: "lab/:id", element: <LabEditor /> },
+      { path: "signin", element: <SignInPage /> },
+      { path: "register", element: <RegisterPage /> },
+      { path: "account", element: <AccountPage /> },
+      { path: "account/settings", element: <SettingsPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

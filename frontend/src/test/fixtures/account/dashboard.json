@@ -1,0 +1,38 @@
+{
+  "arena": [
+    {
+      "kind": "arena",
+      "slug": "garden-party",
+      "title": "The Garden Party",
+      "version": 1,
+      "current_version": 1,
+      "is_current": true,
+      "status": "in_progress",
+      "completed": false,
+      "solved_at": null,
+      "attempts": 1,
+      "hints_used": 0,
+      "placed": 1,
+      "total": 6,
+      "updated_at": "2026-10-23T17:37:09.952606+05:30"
+    }
+  ],
+  "cases": [
+    {
+      "kind": "case",
+      "slug": "wexcombe-sapphire",
+      "title": "The Wexcombe Sapphire",
+      "version": 1,
+      "current_version": 1,
+      "is_current": true,
+      "status": "solved",
+      "completed": true,
+      "solved_at": "2026-10-23T17:37:10.161167+05:30",
+      "attempts": 1,
+      "hints_used": 0,
+      "placed": 1,
+      "total": 8,
+      "updated_at": "2026-10-23T17:37:10.161167+05:30"
+    }
+  ]
+}

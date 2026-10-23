@@ -1,14 +1,26 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
 import { accuse, getCase, requestCaseHint, type CaseDetail, type CaseHintResult } from "../../api/cases";
 import { ApiError } from "../../api/http";
+import { getCaseProgress, restartCaseProgress, saveCaseProgress, type CaseProgressOut } from "../../api/progress";
+import { useAuth } from "../auth/AuthProvider";
+import { LocalSaveNote, SaveStatus } from "../progress/SaveStatus";
+import { useSyncedProgress, type ProgressAdapter } from "../progress/useSyncedProgress";
 import { quietButton, secondaryButton } from "../../components/buttons";
 import { DifficultyBadge } from "../arena/labels";
 import { AccusationPanel } from "./AccusationPanel";
 import { addHypothesis, applyProvenFact, hintInput, removeHypothesis, setAnswer } from "./caseModel";
 import { Briefing, BoardPanel, EvidencePanel, names, ProvenFacts, RestartConfirm, SuspectsPanel, TimelinePanel } from "./sections";
-import { caseStorageKey, EMPTY_CASE_PROGRESS, NOTES_LIMIT, useCaseProgress } from "./useCaseProgress";
+import { fromServerState, toServerState } from "./caseProgressApi";
+import {
+  caseStorageKey,
+  EMPTY_CASE_PROGRESS,
+  loadCaseProgress,
+  NOTES_LIMIT,
+  useCaseProgress,
+  type CaseProgress,
+} from "./useCaseProgress";
 
 type LoadState = { kind: "loading" } | { kind: "error"; message: string; notFound: boolean } | { kind: "ready"; detail: CaseDetail };
 
@@ -55,8 +67,115 @@ export function CasePage() {
           )}
         </div>
       )}
-      {state.kind === "ready" && <Workspace detail={state.detail} onReload={() => setAttempt((n) => n + 1)} />}
+      {state.kind === "ready" && <ProgressSource detail={state.detail} onReload={() => setAttempt((n) => n + 1)} />}
     </div>
+  );
+}
+
+/** Where progress lives: this browser (anonymous) or the signed-in account. */
+function ProgressSource({ detail, onReload }: { detail: CaseDetail; onReload: () => void }) {
+  const auth = useAuth();
+  if (auth.status === "loading") {
+    return (
+      <p role="status" className="mt-8 text-paper-muted">
+        Checking your account…
+      </p>
+    );
+  }
+  if (auth.workingUserId) return <AccountWorkspace key={auth.workingUserId} detail={detail} onReload={onReload} />;
+  return <LocalWorkspace detail={detail} onReload={onReload} />;
+}
+
+function LocalWorkspace({ detail, onReload }: { detail: CaseDetail; onReload: () => void }) {
+  const [progress, setProgress] = useCaseProgress(caseStorageKey(detail.slug, detail.version));
+  return (
+    <Workspace
+      detail={detail}
+      onReload={onReload}
+      progress={progress}
+      setProgress={setProgress}
+      onRestart={() => {
+        setProgress((p) => ({ ...EMPTY_CASE_PROGRESS, notes: p.notes }));
+        return true;
+      }}
+      saveStatus={<LocalSaveNote />}
+      notesNote="saved in this browser only, never sent to the server."
+    />
+  );
+}
+
+const persisted = (p: CaseProgress) => [p.notes, p.draft, p.hypotheses, p.facts];
+
+function AccountWorkspace({ detail, onReload }: { detail: CaseDetail; onReload: () => void }) {
+  const { slug, version } = detail;
+  const adapter = useMemo<ProgressAdapter<CaseProgress, CaseProgressOut>>(
+    () => ({
+      key: `${slug}:${version}`,
+      load: (signal) => getCaseProgress(slug, version, signal),
+      save: (revision, p, keepalive) => saveCaseProgress(slug, version, revision, toServerState(p), keepalive),
+      restart: (revision) => restartCaseProgress(slug, version, revision),
+      fromServer: fromServerState,
+      merge: (r, local) => ({
+        ...local,
+        attempts: Math.max(local.attempts, r.attempts),
+        hintsUsed: Math.max(local.hintsUsed, r.hints_used),
+        solved: local.solved || r.status === "solved",
+        culpritName: r.culprit_name ?? local.culpritName,
+        epilogue: r.epilogue ?? local.epilogue,
+      }),
+      persistedChanged: (a, b) => persisted(a).some((v, i) => v !== persisted(b)[i]),
+    }),
+    [slug, version],
+  );
+  const { progress, update, sync, restart } = useSyncedProgress(adapter, EMPTY_CASE_PROGRESS);
+  const [importDismissed, setImportDismissed] = useState(false);
+  const local = useMemo(() => loadCaseProgress(caseStorageKey(slug, version)), [slug, version]);
+  const localHasWork = local.notes !== "" || Object.keys(local.draft).length > 0 || local.hypotheses.length > 0 || local.facts.length > 0;
+  const canImport = !importDismissed && sync.status === "saved" && sync.revision === 0 && localHasWork;
+
+  if (sync.status === "loading" || sync.status === "load-error") {
+    return (
+      <div className="mt-6 space-y-4">
+        <h1 className="font-display text-3xl text-paper sm:text-4xl">{detail.title}</h1>
+        <SaveStatus sync={sync} />
+      </div>
+    );
+  }
+  return (
+    <Workspace
+      detail={detail}
+      onReload={onReload}
+      progress={progress}
+      setProgress={update}
+      onRestart={restart}
+      notesNote="saved to your account."
+      saveStatus={
+        <>
+          <SaveStatus sync={sync} />
+          {canImport && (
+            <div role="group" aria-label="Import progress" className="rounded-sm border border-brass/40 p-3 text-sm text-paper">
+              <p>This browser has notes on this case from before you signed in. Add them to your account?</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  onClick={() => {
+                    update((p) => ({ ...p, notes: local.notes, draft: local.draft, hypotheses: local.hypotheses, facts: local.facts }));
+                    setImportDismissed(true);
+                    void sync.saveNow();
+                  }}
+                >
+                  Import from this browser
+                </button>
+                <button type="button" className={quietButton} onClick={() => setImportDismissed(true)}>
+                  Not now
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -72,8 +191,17 @@ type TabId = (typeof TABS)[number]["id"];
 
 type Feedback = { tone: "good" | "bad" | "info"; text: string; reload?: boolean } | null;
 
-function Workspace({ detail, onReload }: { detail: CaseDetail; onReload: () => void }) {
-  const [progress, setProgress] = useCaseProgress(caseStorageKey(detail.slug, detail.version));
+interface WorkspaceProps {
+  detail: CaseDetail;
+  onReload: () => void;
+  progress: CaseProgress;
+  setProgress: (change: (prev: CaseProgress) => CaseProgress) => void;
+  onRestart: () => boolean | Promise<boolean>;
+  saveStatus: ReactNode;
+  notesNote: string;
+}
+
+function Workspace({ detail, onReload, progress, setProgress, onRestart, saveStatus, notesNote }: WorkspaceProps) {
   const [tab, setTab] = useState<TabId>("briefing");
   const [busy, setBusy] = useState<"accuse" | "hint" | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -140,10 +268,10 @@ function Workspace({ detail, onReload }: { detail: CaseDetail; onReload: () => v
     setHint(null);
   };
 
-  const restart = () => {
-    setProgress((p) => ({ ...EMPTY_CASE_PROGRESS, notes: p.notes }));
-    setHint(null);
+  const restart = async () => {
     setConfirmRestart(false);
+    if (!(await onRestart())) return; // the save status explains what went wrong
+    setHint(null);
     setFeedback({ tone: "info", text: "Investigation restarted. Your notes were kept." });
   };
 
@@ -247,6 +375,7 @@ function Workspace({ detail, onReload }: { detail: CaseDetail; onReload: () => v
                 <dd className="inline text-paper">{progress.hintsUsed}</dd>
               </div>
             </dl>
+            {saveStatus}
             <div className="flex flex-wrap gap-2">
               {!progress.solved && (
                 <button type="button" className={secondaryButton} disabled={busy !== null} onClick={onHint}>
@@ -331,7 +460,7 @@ function Workspace({ detail, onReload }: { detail: CaseDetail; onReload: () => v
               className="mt-3 w-full rounded-sm border border-paper/15 bg-ink-raised p-3 text-sm text-paper placeholder:text-paper-muted/60 focus-visible:border-brass focus-visible:outline-none"
             />
             <p className="mt-1 text-xs text-paper-muted">
-              {progress.notes.length} / {NOTES_LIMIT} · saved in this browser only, never sent to the server.
+              {progress.notes.length} / {NOTES_LIMIT} · {notesNote}
             </p>
           </section>
         </aside>

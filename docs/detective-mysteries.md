@@ -163,7 +163,7 @@ The sidebar has the status (Open/Solved, accusation count, hint count), **Hint**
 - **Adding a hint to proven facts** also corrects the working theory to agree with it.
 - **After a correct accusation:** the server's culprit and epilogue are shown, and the form becomes read-only.
 
-**Progress is stored in the browser only**, under `mystery-engine:case:<slug>:v<version>`, following the Arena's convention:
+**Signed-in players' progress is saved to their account** (Phase 6; see [`accounts.md`](accounts.md#saved-progress)). **For anonymous players, progress is stored in the browser only**, under `mystery-engine:case:<slug>:v<version>`, following the Arena's convention:
 - What's stored: notes, theory, connections, proven facts, counters, and the solved state with its epilogue.
 - Notes and connections never leave the browser.
 - Nothing is synced across devices, and there are no accounts yet.

@@ -26,7 +26,7 @@ describe("Lab landing page", () => {
       expect.arrayContaining([expect.stringContaining("Unique, proven"), expect.stringContaining("Multiple solutions")]),
     );
     expect(requests[0]!.body).toEqual({ drafts: [{ id: draft.id, token: "key-1" }] });
-    expect(screen.getByText(/There are no accounts yet/)).toBeInTheDocument();
+    expect(screen.getByText(/You are not signed in. Each draft you create gets a private edit key/)).toBeInTheDocument();
   });
 
   it("shows an empty state and retries after an error", async () => {

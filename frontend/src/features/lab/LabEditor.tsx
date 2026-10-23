@@ -16,6 +16,7 @@ import {
   type ValidationReport,
 } from "../../api/lab";
 import { primaryButton, quietButton, secondaryButton, smallButton } from "../../components/buttons";
+import { useAuth } from "../auth/AuthProvider";
 import { incompleteFields } from "./draftModel";
 import { CluesSection, DetailsSection, GridSection, PreviewSection, ValidationSection } from "./EditorSections";
 import { forgetKey, tokenFor } from "./labStore";
@@ -38,13 +39,21 @@ const clone = (c: LabContent): LabContent => JSON.parse(JSON.stringify(c)) as La
 
 export function LabEditor() {
   const { id = "" } = useParams();
+  // A keyed draft is opened with this browser's edit key; a draft that belongs
+  // to the signed-in account is opened through the session (no key needed).
   const token = tokenFor(id);
+  const auth = useAuth();
+  const viaAccount = !token && auth.status === "authenticated";
   const [state, setState] = useState<{ kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; draft: Draft }>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!token) {
-      setState({ kind: "error", message: "This browser does not hold the edit key for this draft." });
+    if (auth.status === "loading") return;
+    if (!token && !viaAccount) {
+      setState({
+        kind: "error",
+        message: "This browser does not hold the edit key for this draft. If the draft belongs to your account, sign in to open it.",
+      });
       return;
     }
     const controller = new AbortController();
@@ -55,7 +64,7 @@ export function LabEditor() {
         if (!controller.signal.aborted) setState({ kind: "error", message: message(e, "The draft could not be loaded.") });
       });
     return () => controller.abort();
-  }, [id, token, attempt]);
+  }, [id, token, viaAccount, auth.status, auth.workingUserId, attempt]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -70,19 +79,26 @@ export function LabEditor() {
       {state.kind === "error" && (
         <div role="alert" className="mt-8 rounded-sm border border-evidence/50 p-4">
           <p className="text-paper">{state.message}</p>
-          {token && (
+          {(token || viaAccount) && (
             <button type="button" className={`${secondaryButton} mt-3`} onClick={() => setAttempt((n) => n + 1)}>
               Try again
             </button>
           )}
+          {!token && auth.status === "anonymous" && (
+            <Link to={`/signin?next=${encodeURIComponent(`/lab/${id}`)}`} className={`${secondaryButton} mt-3 inline-block`}>
+              Sign in
+            </Link>
+          )}
         </div>
       )}
-      {state.kind === "ready" && token && <Workspace key={state.draft.id} initial={state.draft} token={token} />}
+      {state.kind === "ready" && (token || viaAccount) && (
+        <Workspace key={`${state.draft.id}:${auth.workingUserId ?? "anon"}`} initial={state.draft} token={token} />
+      )}
     </div>
   );
 }
 
-function Workspace({ initial, token }: { initial: Draft; token: string }) {
+function Workspace({ initial, token }: { initial: Draft; token: string | undefined }) {
   const navigate = useNavigate();
   const location = useLocation();
   const generated = (location.state as { report?: GenerationReport } | null)?.report;

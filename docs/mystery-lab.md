@@ -2,17 +2,27 @@
 
 The Mystery Lab is the authoring workspace. Authors build a logic puzzle from categories, items, and clues, check it with the real solver on the server, preview it as players will see it, and publish it to the Arena only when the solver proves it has exactly one solution. It reuses the Phase 2 solver and the Phase 3 publishing pipeline. There is no second solver, and client-side checks are never trusted.
 
-## 1. Access model (no accounts yet)
+## 1. Access model
 
-Phase 6 will add accounts. Until then:
+Since Phase 6 there are two kinds of drafts (details in [`accounts.md`](accounts.md#mystery-lab-ownership)):
 
-- **Edit keys.** Each draft has a random **edit key**.
+- **Account drafts.** A draft created while signed in (blank, generated, or copied from a published puzzle) belongs to that account (`owner_id`).
+  - Only the owner can open, save, validate, preview, publish, or delete it, through their session; state-changing requests also need the CSRF token.
+  - There is no edit key.
+  - Any other account, or an anonymous visitor, gets the same 404 as for a draft that does not exist, whatever id or key they send.
+  - `GET /api/lab/drafts` lists the account's drafts.
+- **Keyed drafts** (anonymous, and every draft from Phase 5) work exactly as before:
+- **Edit keys.** Each keyed draft has a random **edit key**.
   - The key is returned once, when the draft is created, and kept in that browser's `localStorage` (`mystery-engine:lab:drafts`).
   - The server stores only its SHA-256 hash.
   - Every draft request must send it as the `X-Lab-Token` header.
   - A wrong or missing key looks exactly like a missing draft (404).
-- **Your drafts list.** The Lab landing page lists the drafts whose keys this browser holds. Clearing site data forgets the keys; the drafts stay on the server, but this browser can't reopen them.
-- **Publishing.** Anyone who can reach the API can create drafts and publish puzzles, so the Lab is for **local or trusted use**.
+- **Your drafts list.** Signed out, the Lab landing page lists the drafts whose keys this browser holds. Clearing site data forgets the keys; the drafts stay on the server, but this browser can't reopen them.
+- **Claiming.** A signed-in author can move a keyed draft into their account with `POST /api/lab/drafts/{id}/claim` and its key. The landing page offers **Claim to my account** for keys this browser holds.
+  - The claim is atomic.
+  - It erases the key hash, so the key never opens the draft again.
+  - A draft that already has an owner cannot be claimed.
+- **Publishing.** Anonymous visitors can still create keyed drafts and publish puzzles, so the Lab remains for **local or trusted use**.
   - It's controlled by `LAB_ENABLED`. When unset, the Lab is on in development and test and **off in production**; set `LAB_ENABLED=true` or `false` to decide explicitly.
   - When off, every `/api/lab` route returns 404.
 
@@ -23,7 +33,8 @@ A draft (`lab_drafts`, migration **`0004`**) holds editable work separate from t
 | Column | Meaning |
 |---|---|
 | `id` | Random UUID |
-| `token_hash` | SHA-256 of the edit key |
+| `token_hash` | SHA-256 of the edit key (null for account drafts and claimed drafts) |
+| `owner_id`, `claimed_at` | The owning account, and when a keyed draft was claimed (migration `0005`) |
 | `revision` | Increments on every save; edits must name the revision they started from |
 | `content` | Validated draft content (below) |
 | `validation` | Author-only summary of the latest check (status, revision, eligibility) |
@@ -149,11 +160,13 @@ Removing a clue can only add solutions, so a clue proven necessary stays necessa
 
 ## 7. API summary
 
-All endpoints are under `/api/lab`. Draft operations need `X-Lab-Token`.
+All endpoints are under `/api/lab`. Operations on a keyed draft need `X-Lab-Token`; operations on an account draft use the session (writes also need `X-CSRF-Token`).
 
 | Method & path | Purpose |
 |---|---|
-| `POST /drafts` | Create (`{"content": …}` or `{}` for the template). Returns `{draft, token}`. |
+| `GET /drafts` | Your account's drafts (signed in) |
+| `POST /drafts` | Create (`{"content": …}` or `{}` for the template). Returns `{draft, token}`; `token` is null when signed in. Every draft has `access`: `account` or `edit_key`. |
+| `POST /drafts/{id}/claim` | Signed in, with `X-Lab-Token`: move a keyed draft into your account |
 | `POST /drafts/lookup` | `{"drafts": [{"id", "token"}]}` → summaries (wrong keys are skipped) |
 | `GET /drafts/{id}` | Open |
 | `PUT /drafts/{id}` | Save `{"revision", "content"}` |
@@ -207,7 +220,7 @@ The frontend Lab fixtures (`frontend/src/test/fixtures/lab/`) were captured from
 
 ## 10. Limitations
 
-- **Access:** there are no accounts. Edit keys are the only access control, and the Lab is meant for local or trusted use (off in production by default).
+- **Access:** account drafts are private to their owner, but anonymous keyed drafts still exist and anyone can publish through one, so the Lab is still meant for local or trusted use (off in production by default). There are no roles (such as "editor") yet.
 - **Puzzle model:** only the solver's grid model is supported (equal category sizes, one item per row per category). Cases (Phase 4) are authored in code, not in the Lab.
 - **Text vs. logic:** clue text isn't checked against the formal constraints. The author must make them match.
 - **Generator scope:** the generator uses fixed vocabulary and only `same`, `different`, `before`, `adjacent`, and `offset` clues. It does not produce claims or truth-count puzzles.

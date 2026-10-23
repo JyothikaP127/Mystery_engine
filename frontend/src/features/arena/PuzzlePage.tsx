@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
 import { checkAnswer, getPuzzle, requestHint, type HintResult, type PuzzleDetail } from "../../api/arena";
 import { ApiError } from "../../api/http";
+import { getArenaProgress, restartArenaProgress, saveArenaProgress, type ArenaProgressOut } from "../../api/progress";
+import { useAuth } from "../auth/AuthProvider";
+import { LocalSaveNote, SaveStatus } from "../progress/SaveStatus";
+import { useSyncedProgress, type ProgressAdapter } from "../progress/useSyncedProgress";
 import {
   applyFact,
   assignmentFrom,
@@ -17,7 +21,7 @@ import {
 } from "./gridModel";
 import { DifficultyBadge, typeLabel } from "./labels";
 import { PuzzleGrid } from "./PuzzleGrid";
-import { EMPTY_PROGRESS, NOTES_LIMIT, storageKey, useArenaProgress } from "./useArenaProgress";
+import { EMPTY_PROGRESS, loadProgress, NOTES_LIMIT, storageKey, useArenaProgress, type ArenaProgress } from "./useArenaProgress";
 
 type LoadState = { kind: "loading" } | { kind: "error"; message: string; notFound: boolean } | { kind: "ready"; puzzle: PuzzleDetail };
 
@@ -89,13 +93,141 @@ function PuzzleBoard({ puzzle, onReload }: { puzzle: PuzzleDetail; onReload: () 
       </div>
     );
   }
-  return <Board puzzle={puzzle} shape={shape} onReload={onReload} />;
+  return <ProgressSource puzzle={puzzle} shape={shape} onReload={onReload} />;
+}
+
+/** Where progress lives: this browser (anonymous) or the signed-in account. */
+function ProgressSource({ puzzle, shape, onReload }: { puzzle: PuzzleDetail; shape: GridShape; onReload: () => void }) {
+  const auth = useAuth();
+  if (auth.status === "loading") {
+    return (
+      <p role="status" className="mt-8 text-paper-muted">
+        Checking your account…
+      </p>
+    );
+  }
+  if (auth.workingUserId) {
+    // Keyed by account: another user signing in starts from a clean slate.
+    return <AccountBoard key={auth.workingUserId} puzzle={puzzle} shape={shape} onReload={onReload} />;
+  }
+  return <LocalBoard puzzle={puzzle} shape={shape} onReload={onReload} />;
+}
+
+function LocalBoard({ puzzle, shape, onReload }: { puzzle: PuzzleDetail; shape: GridShape; onReload: () => void }) {
+  const [saved, update] = useArenaProgress(storageKey(puzzle.slug, puzzle.version));
+  const restart = () => {
+    update((prev) => ({ ...EMPTY_PROGRESS, notes: prev.notes }));
+    return true;
+  };
+  return (
+    <Board
+      puzzle={puzzle}
+      shape={shape}
+      onReload={onReload}
+      saved={saved}
+      update={update}
+      onRestart={restart}
+      saveStatus={<LocalSaveNote />}
+      notesNote="saved in this browser only, never sent to the server."
+    />
+  );
+}
+
+const fromServer = (r: ArenaProgressOut): ArenaProgress => ({
+  marks: r.state.marks,
+  notes: r.state.notes,
+  attempts: r.attempts,
+  hintsUsed: r.hints_used,
+  solved: r.status === "solved",
+});
+
+function AccountBoard({ puzzle, shape, onReload }: { puzzle: PuzzleDetail; shape: GridShape; onReload: () => void }) {
+  const { slug, version } = puzzle;
+  const adapter = useMemo<ProgressAdapter<ArenaProgress, ArenaProgressOut>>(
+    () => ({
+      key: `${slug}:${version}`,
+      load: (signal) => getArenaProgress(slug, version, signal),
+      save: (revision, p, keepalive) => saveArenaProgress(slug, version, revision, { marks: p.marks, notes: p.notes }, keepalive),
+      restart: (revision) => restartArenaProgress(slug, version, revision),
+      fromServer,
+      // Counters only grow on the server; never let an older response lower them.
+      merge: (r, local) => ({
+        ...local,
+        attempts: Math.max(local.attempts, r.attempts),
+        hintsUsed: Math.max(local.hintsUsed, r.hints_used),
+        solved: local.solved || r.status === "solved",
+      }),
+      persistedChanged: (a, b) => a.marks !== b.marks || a.notes !== b.notes,
+    }),
+    [slug, version],
+  );
+  const { progress, update, sync, restart } = useSyncedProgress(adapter, EMPTY_PROGRESS);
+  const [importDismissed, setImportDismissed] = useState(false);
+  const local = useMemo(() => loadProgress(storageKey(slug, version)), [slug, version]);
+  const canImport =
+    !importDismissed && sync.status === "saved" && sync.revision === 0 && (Object.keys(local.marks).length > 0 || local.notes !== "");
+
+  if (sync.status === "loading" || sync.status === "load-error") {
+    return (
+      <div className="mt-6 space-y-4">
+        <h1 className="font-display text-3xl text-paper sm:text-4xl">{puzzle.title}</h1>
+        <SaveStatus sync={sync} />
+      </div>
+    );
+  }
+  return (
+    <Board
+      puzzle={puzzle}
+      shape={shape}
+      onReload={onReload}
+      saved={progress}
+      update={update}
+      onRestart={restart}
+      notesNote="saved to your account."
+      saveStatus={
+        <>
+          <SaveStatus sync={sync} />
+          {canImport && (
+            <div role="group" aria-label="Import progress" className="rounded-sm border border-brass/40 p-3 text-sm text-paper">
+              <p>This browser has progress on this puzzle from before you signed in. Add it to your account?</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  onClick={() => {
+                    update((prev) => ({ ...prev, marks: local.marks, notes: local.notes }));
+                    setImportDismissed(true);
+                    void sync.saveNow();
+                  }}
+                >
+                  Import from this browser
+                </button>
+                <button type="button" className={quietButton} onClick={() => setImportDismissed(true)}>
+                  Not now
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      }
+    />
+  );
 }
 
 type Feedback = { tone: "good" | "bad" | "info"; text: string; reload?: boolean } | null;
 
-function Board({ puzzle, shape, onReload }: { puzzle: PuzzleDetail; shape: GridShape; onReload: () => void }) {
-  const [saved, update] = useArenaProgress(storageKey(puzzle.slug, puzzle.version));
+interface BoardProps {
+  puzzle: PuzzleDetail;
+  shape: GridShape;
+  onReload: () => void;
+  saved: ArenaProgress;
+  update: (change: (prev: ArenaProgress) => ArenaProgress) => void;
+  onRestart: () => boolean | Promise<boolean>;
+  saveStatus: ReactNode;
+  notesNote: string;
+}
+
+function Board({ puzzle, shape, onReload, saved, update, onRestart, saveStatus, notesNote }: BoardProps) {
   const [busy, setBusy] = useState<"check" | "hint" | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [hint, setHint] = useState<HintResult | null>(null);
@@ -169,11 +301,11 @@ function Board({ puzzle, shape, onReload }: { puzzle: PuzzleDetail; shape: GridS
     setHint(null);
   };
 
-  const restart = () => {
-    update((prev) => ({ ...EMPTY_PROGRESS, notes: prev.notes }));
+  const restart = async () => {
+    setConfirmRestart(false);
+    if (!(await onRestart())) return; // the save status explains what went wrong
     setHint(null);
     setFeedback({ tone: "info", text: "Puzzle restarted. Your notes were kept." });
-    setConfirmRestart(false);
   };
 
   return (
@@ -224,6 +356,7 @@ function Board({ puzzle, shape, onReload }: { puzzle: PuzzleDetail; shape: GridS
                 </dd>
               </div>
             </dl>
+            {saveStatus}
 
             <div className="flex flex-wrap gap-3">
               {!saved.solved && (
@@ -332,7 +465,7 @@ function Board({ puzzle, shape, onReload }: { puzzle: PuzzleDetail; shape: GridS
               className="mt-3 w-full rounded-sm border border-paper/15 bg-ink-raised p-3 text-sm text-paper placeholder:text-paper-muted/60 focus-visible:border-brass focus-visible:outline-none"
             />
             <p className="mt-1 text-xs text-paper-muted">
-              {saved.notes.length} / {NOTES_LIMIT} · saved in this browser only, never sent to the server.
+              {saved.notes.length} / {NOTES_LIMIT} · {notesNote}
             </p>
           </section>
         </aside>

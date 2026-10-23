@@ -85,3 +85,38 @@ def test_password_is_hidden_in_repr_and_safe_label():
     assert "super-secret-value" not in repr(settings)
     assert "super-secret-value" not in settings.safe_database_label
     assert "super-secret-value" not in str(settings.sqlalchemy_url)
+
+
+# ------------------------------------------------------------ sessions (Phase 6)
+
+
+def test_wildcard_cors_is_rejected_everywhere_with_cookie_sessions():
+    with pytest.raises(ValueError, match="CORS_ORIGINS"):
+        make_settings(app_env="development", cors_origins="http://localhost:5173,*")
+
+
+def test_session_cookie_defaults_follow_the_environment():
+    dev = make_settings(app_env="development")
+    assert dev.cookie_secure is False and dev.session_cookie_samesite == "lax"
+    assert dev.session_ttl_hours == 336 and dev.session_cookie_name == "mystery_session"
+    assert make_settings(app_env="production").cookie_secure is True
+    assert make_settings(app_env="development", session_cookie_secure=True).cookie_secure is True
+
+
+def test_production_refuses_insecure_session_cookies():
+    with pytest.raises(ValueError, match="SESSION_COOKIE_SECURE"):
+        make_settings(app_env="production", session_cookie_secure=False)
+
+
+def test_samesite_none_requires_a_secure_cookie():
+    with pytest.raises(ValueError, match="SAMESITE"):
+        make_settings(app_env="development", session_cookie_samesite="none")
+    assert make_settings(app_env="development", session_cookie_samesite="none",
+                         session_cookie_secure=True).cookie_secure
+
+
+@pytest.mark.parametrize("field, value", [("session_ttl_hours", 0), ("session_cookie_name", "bad name;"),
+                                          ("auth_max_failures_per_account", 0)])
+def test_session_settings_are_bounded(field, value):
+    with pytest.raises(ValueError):
+        make_settings(**{field: value})

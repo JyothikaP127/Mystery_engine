@@ -1,0 +1,36 @@
+{
+  "slug": "wexcombe-sapphire",
+  "version": 1,
+  "revision": 1,
+  "status": "solved",
+  "completed": true,
+  "solved_at": "2026-10-23T17:37:10.161167+05:30",
+  "attempts": 1,
+  "hints_used": 0,
+  "history": [
+    {
+      "at": "2026-10-23T12:07:10.161167Z",
+      "correct": true,
+      "count": 0
+    }
+  ],
+  "updated_at": "2026-10-23T17:37:10.161167+05:30",
+  "state": {
+    "notes": "Check the conservatory.",
+    "draft": {
+      "library": "priya"
+    },
+    "hypotheses": [
+      {
+        "id": "cook:suspect:priya:implicates",
+        "evidence_id": "cook",
+        "target_type": "suspect",
+        "target_id": "priya",
+        "stance": "implicates"
+      }
+    ],
+    "facts": []
+  },
+  "culprit_name": "Priya Nandakumar",
+  "epilogue": "Priya Nandakumar took the sapphire. Delphine signed the guest book last, and the orchid pollen puts the last arrival in the conservatory. Tobias was pinned in the kitchen by the cook, and Priya's spotless shoes keep her off the terrace, so the terrace smoker was Rufus, who by the doorman's notes arrived right after Tobias. With Rufus ahead of Priya on the coat-check tickets, the order was Tobias, Rufus, Priya, Delphine, and the only room left for Priya was the library. Her conservatory alibi was borrowed from Delphine."
+}

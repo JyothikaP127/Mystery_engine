@@ -1,0 +1,31 @@
+{
+  "slug": "garden-party",
+  "version": 1,
+  "revision": 1,
+  "status": "in_progress",
+  "completed": false,
+  "solved_at": null,
+  "attempts": 1,
+  "hints_used": 0,
+  "history": [
+    {
+      "at": "2026-10-23T12:07:09.952606Z",
+      "correct": false,
+      "count": 1
+    }
+  ],
+  "updated_at": "2026-10-23T17:37:09.952606+05:30",
+  "state": {
+    "marks": {
+      "cat|alice": {
+        "value": "no",
+        "source": "player"
+      },
+      "dog|alice": {
+        "value": "yes",
+        "source": "hint"
+      }
+    },
+    "notes": "Alice is allergic to cats."
+  }
+}

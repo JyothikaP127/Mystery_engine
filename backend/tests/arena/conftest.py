@@ -22,7 +22,8 @@ from app.services.arena import clear_hint_cache
 from tests.conftest import TEST_DATABASE_URL, make_settings
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-ARENA_TABLES = "lab_drafts, case_versions, cases, puzzle_attempts, puzzle_versions, puzzles"
+ARENA_TABLES = ("arena_progress, case_progress, lab_drafts, user_sessions, auth_rate_limits, users, "
+                "case_versions, cases, puzzle_attempts, puzzle_versions, puzzles")
 
 
 def _alembic(url: str) -> Config:

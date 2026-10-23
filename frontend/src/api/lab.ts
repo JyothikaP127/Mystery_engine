@@ -99,6 +99,8 @@ export interface Draft {
   published_version: number | null;
   based_on_slug: string | null;
   updated_at: string;
+  /** "account": owned by the signed-in user; "edit_key": opened with its edit key. */
+  access: "account" | "edit_key";
 }
 
 export interface DraftSummary {
@@ -111,6 +113,7 @@ export interface DraftSummary {
   published_slug: string | null;
   published_version: number | null;
   updated_at: string;
+  access: "account" | "edit_key";
 }
 
 export interface Issue {
@@ -160,31 +163,43 @@ export interface GenerationReport {
   notes: string[];
 }
 
-const key = (token: string) => ({ "X-Lab-Token": token });
+/** The edit-key header, only for keyed (anonymous or legacy) drafts. Owned drafts use the session cookie. */
+const key = (token?: string): Record<string, string> => (token ? { "X-Lab-Token": token } : {});
 const draftPath = (id: string) => `/api/lab/drafts/${encodeURIComponent(id)}`;
 
+/** `token` is null when the draft was created while signed in (it belongs to the account). */
+export interface Created {
+  draft: Draft;
+  token: string | null;
+}
+
 export const createDraft = (content?: LabContent) =>
-  requestJson<{ draft: Draft; token: string }>("/api/lab/drafts", { method: "POST", body: content ? { content } : {} });
+  requestJson<Created>("/api/lab/drafts", { method: "POST", body: content ? { content } : {} });
+
+export const listMyDrafts = (signal?: AbortSignal) => requestJson<{ items: DraftSummary[] }>("/api/lab/drafts", { signal });
 
 export const lookupDrafts = (drafts: { id: string; token: string }[], signal?: AbortSignal) =>
   requestJson<{ items: DraftSummary[] }>("/api/lab/drafts/lookup", { method: "POST", body: { drafts }, signal });
 
-export const getDraft = (id: string, token: string, signal?: AbortSignal) =>
+export const claimDraft = (id: string, token: string) =>
+  requestJson<Draft>(`${draftPath(id)}/claim`, { method: "POST", headers: key(token) });
+
+export const getDraft = (id: string, token?: string, signal?: AbortSignal) =>
   requestJson<Draft>(draftPath(id), { headers: key(token), signal });
 
-export const saveDraft = (id: string, token: string, revision: number, content: LabContent) =>
+export const saveDraft = (id: string, token: string | undefined, revision: number, content: LabContent) =>
   requestJson<Draft>(draftPath(id), { method: "PUT", headers: key(token), body: { revision, content } });
 
-export const deleteDraft = (id: string, token: string) =>
+export const deleteDraft = (id: string, token?: string) =>
   requestJson<void>(draftPath(id), { method: "DELETE", headers: key(token) });
 
-export const validateDraft = (id: string, token: string) =>
+export const validateDraft = (id: string, token?: string) =>
   requestJson<ValidationReport>(`${draftPath(id)}/validate`, { method: "POST", headers: key(token) });
 
-export const previewDraft = (id: string, token: string, signal?: AbortSignal) =>
+export const previewDraft = (id: string, token?: string, signal?: AbortSignal) =>
   requestJson<PuzzleDetail>(`${draftPath(id)}/preview`, { headers: key(token), signal });
 
-export const publishDraft = (id: string, token: string, revision: number) =>
+export const publishDraft = (id: string, token: string | undefined, revision: number) =>
   requestJson<{ slug: string; version: number; outcome: string; message: string }>(`${draftPath(id)}/publish`, {
     method: "POST",
     headers: key(token),
@@ -192,10 +207,10 @@ export const publishDraft = (id: string, token: string, revision: number) =>
   });
 
 export const draftFromPuzzle = (slug: string) =>
-  requestJson<{ draft: Draft; token: string }>(`/api/lab/drafts/from-puzzle/${encodeURIComponent(slug)}`, { method: "POST" });
+  requestJson<Created>(`/api/lab/drafts/from-puzzle/${encodeURIComponent(slug)}`, { method: "POST" });
 
 export const generatePuzzle = (options: { size: number; categories: number; ordered: boolean; seed?: number }) =>
-  requestJson<{ draft: Draft; token: string; report: GenerationReport }>("/api/lab/generate", {
+  requestJson<Created & { report: GenerationReport }>("/api/lab/generate", {
     method: "POST",
     body: options,
   });

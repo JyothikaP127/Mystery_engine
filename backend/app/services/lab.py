@@ -6,6 +6,10 @@
   gate), verifies the stored solution independently, and records the result
   on the draft, all in one transaction. A refused publish rolls back fully.
 * A published version is never edited: publishing again creates a new one.
+
+Access: a draft with an owner is reachable only through the owner's session
+(any edit key is ignored). A draft without an owner is reachable only with
+its edit key. Both failures look exactly like an unknown draft (404).
 """
 
 from __future__ import annotations
@@ -52,14 +56,29 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _load(session: Session, draft_id: str, token: str | None, *, lock: bool = False) -> LabDraft:
-    """Load a draft if the edit key matches. Unknown id and wrong key look the same."""
+def _not_found() -> AppError:
+    return AppError(404, "draft_not_found", "No draft with that id is available to you.")
+
+
+def _key_matches(draft: LabDraft, token: str | None) -> bool:
+    return bool(token) and draft.token_hash is not None and hmac.compare_digest(draft.token_hash, _hash(token))
+
+
+def _load(session: Session, draft_id: str, token: str | None, user_id: str | None = None, *,
+          lock: bool = False) -> LabDraft:
+    """Load a draft the caller may use: its owner, or (for unowned drafts) the edit-key holder.
+    Unknown id, wrong owner, and wrong key all look the same."""
     query = select(LabDraft).where(LabDraft.id == draft_id)
     if lock:
         query = query.with_for_update()
     draft = session.scalars(query).one_or_none() if len(draft_id) <= 36 else None
-    if draft is None or not token or not hmac.compare_digest(draft.token_hash, _hash(token)):
-        raise AppError(404, "draft_not_found", "No draft with that id is available with this edit key.")
+    if draft is None:
+        raise _not_found()
+    if draft.owner_id is not None:
+        if user_id is None or not hmac.compare_digest(draft.owner_id, user_id):
+            raise _not_found()
+    elif not _key_matches(draft, token):
+        raise _not_found()
     return draft
 
 
@@ -166,6 +185,7 @@ def to_out(session: Session, draft: LabDraft) -> DraftOut:
         validation=ValidationSummary.model_validate(draft.validation) if draft.validation else None,
         published_slug=_slug_of(session, draft.published_puzzle_id), published_version=draft.published_version,
         based_on_slug=_slug_of(session, draft.base_puzzle_id), updated_at=draft.updated_at,
+        access="account" if draft.owner_id else "edit_key",
     )
 
 
@@ -180,11 +200,13 @@ def _status_label(draft: LabDraft) -> str:
 
 
 def create_draft(session: Session, content: LabDraftContent | None, *, origin: str = "blank",
-                 base_puzzle_id: int | None = None) -> tuple[LabDraft, str]:
+                 base_puzzle_id: int | None = None, owner_id: str | None = None) -> tuple[LabDraft, str | None]:
+    """A signed-in author's draft belongs to their account and has no edit key;
+    an anonymous draft gets an edit key (returned once, stored hashed)."""
     content = content or template()
-    token = secrets.token_urlsafe(32)
-    draft = LabDraft(id=str(uuid.uuid4()), token_hash=_hash(token), revision=1, title=content.title,
-                     origin=origin, content=_dump(content),
+    token = None if owner_id else secrets.token_urlsafe(32)
+    draft = LabDraft(id=str(uuid.uuid4()), token_hash=_hash(token) if token else None, owner_id=owner_id,
+                     revision=1, title=content.title, origin=origin, content=_dump(content),
                      base_puzzle_id=base_puzzle_id)
     session.add(draft)
     session.commit()
@@ -192,30 +214,63 @@ def create_draft(session: Session, content: LabDraftContent | None, *, origin: s
     return draft, token
 
 
+def _summary(session: Session, draft: LabDraft) -> DraftSummary:
+    return DraftSummary(
+        id=draft.id, title=draft.title, slug=draft.content.get("slug", ""), revision=draft.revision,
+        origin=draft.origin, status=_status_label(draft),
+        published_slug=_slug_of(session, draft.published_puzzle_id),
+        published_version=draft.published_version, updated_at=draft.updated_at,
+        access="account" if draft.owner_id else "edit_key",
+    )
+
+
 def lookup(session: Session, keys) -> list[DraftSummary]:
+    """Unowned drafts by edit key. Owned (or claimed) drafts never match a key."""
     items = []
     for key in keys:
         try:
             draft = _load(session, key.id, key.token)
         except AppError:
             continue  # unknown or wrong key: silently skipped
-        items.append(DraftSummary(
-            id=draft.id, title=draft.title, slug=draft.content.get("slug", ""), revision=draft.revision,
-            origin=draft.origin, status=_status_label(draft),
-            published_slug=_slug_of(session, draft.published_puzzle_id),
-            published_version=draft.published_version, updated_at=draft.updated_at,
-        ))
+        items.append(_summary(session, draft))
     items.sort(key=lambda d: d.updated_at, reverse=True)
     return items
 
 
-def get_draft(session: Session, draft_id: str, token: str | None) -> DraftOut:
-    return to_out(session, _load(session, draft_id, token))
+def list_owned(session: Session, user_id: str) -> list[DraftSummary]:
+    drafts = session.scalars(select(LabDraft).where(LabDraft.owner_id == user_id)
+                             .order_by(LabDraft.updated_at.desc(), LabDraft.id).limit(200)).all()
+    return [_summary(session, d) for d in drafts]
+
+
+def claim(session: Session, draft_id: str, token: str | None, user_id: str) -> DraftOut:
+    """Move an unowned draft into the account, atomically, if the edit key is right.
+
+    The row is locked, the key checked against the stored hash, and then the
+    key is erased: after a claim the key opens nothing, so nobody holding a
+    copy of it can reach the draft again.
+    """
+    draft = None
+    if len(draft_id) <= 36:
+        draft = session.scalars(select(LabDraft).where(LabDraft.id == draft_id).with_for_update()).one_or_none()
+    if draft is None or draft.owner_id is not None or not _key_matches(draft, token):
+        session.rollback()
+        raise _not_found()
+    draft.owner_id = user_id
+    draft.token_hash = None
+    draft.claimed_at = datetime.now(UTC)
+    session.commit()
+    session.refresh(draft)
+    return to_out(session, draft)
+
+
+def get_draft(session: Session, draft_id: str, token: str | None, user_id: str | None = None) -> DraftOut:
+    return to_out(session, _load(session, draft_id, token, user_id))
 
 
 def update_draft(session: Session, draft_id: str, token: str | None, revision: int,
-                 content: LabDraftContent) -> DraftOut:
-    draft = _load(session, draft_id, token, lock=True)
+                 content: LabDraftContent, user_id: str | None = None) -> DraftOut:
+    draft = _load(session, draft_id, token, user_id, lock=True)
     if revision != draft.revision:
         raise AppError(409, "stale_revision",
                        "This draft was saved elsewhere since you opened it. Reload it before saving again.",
@@ -228,13 +283,13 @@ def update_draft(session: Session, draft_id: str, token: str | None, revision: i
     return to_out(session, draft)
 
 
-def delete_draft(session: Session, draft_id: str, token: str | None) -> None:
-    draft = _load(session, draft_id, token, lock=True)
+def delete_draft(session: Session, draft_id: str, token: str | None, user_id: str | None = None) -> None:
+    draft = _load(session, draft_id, token, user_id, lock=True)
     session.delete(draft)  # published versions are separate and stay untouched
     session.commit()
 
 
-def from_published(session: Session, slug: str) -> tuple[LabDraft, str]:
+def from_published(session: Session, slug: str, owner_id: str | None = None) -> tuple[LabDraft, str | None]:
     """Start a new draft from a published Arena puzzle (never a case puzzle)."""
     p = arena.load_published(session, slug)  # Arena only: kind == "arena"
     definition = p.definition.model_dump(mode="json", exclude_none=True)
@@ -254,7 +309,7 @@ def from_published(session: Session, slug: str) -> tuple[LabDraft, str]:
         "difficulty": p.difficulty, "puzzle_type": p.puzzle_type, "anchor": definition.get("anchor"),
         "categories": definition["categories"], "clues": clues,
     })
-    return create_draft(session, content, origin="published", base_puzzle_id=p.puzzle_id)
+    return create_draft(session, content, origin="published", base_puzzle_id=p.puzzle_id, owner_id=owner_id)
 
 
 # ---------------------------------------------------------------- validation
@@ -375,8 +430,8 @@ def build_report(session: Session, draft: LabDraft, limits: SolverLimits | None 
 
 
 def validate_draft(session: Session, draft_id: str, token: str | None,
-                   limits: SolverLimits | None = None) -> ValidationReport:
-    draft = _load(session, draft_id, token, lock=True)
+                   limits: SolverLimits | None = None, user_id: str | None = None) -> ValidationReport:
+    draft = _load(session, draft_id, token, user_id, lock=True)
     report = build_report(session, draft, limits)
     draft.validation = ValidationSummary(
         revision=report.revision,
@@ -390,9 +445,9 @@ def validate_draft(session: Session, draft_id: str, token: str | None,
 # ------------------------------------------------------------------- preview
 
 
-def preview(session: Session, draft_id: str, token: str | None) -> PuzzleDetail:
+def preview(session: Session, draft_id: str, token: str | None, user_id: str | None = None) -> PuzzleDetail:
     """The draft exactly as the Arena would show it (public model; no solution)."""
-    draft = _load(session, draft_id, token)
+    draft = _load(session, draft_id, token, user_id)
     content = LabDraftContent.model_validate(draft.content)
     issues = definition_issues(content)
     if issues:
@@ -416,9 +471,10 @@ def preview(session: Session, draft_id: str, token: str | None) -> PuzzleDetail:
 # ------------------------------------------------------------------- publish
 
 
-def publish(session: Session, draft_id: str, token: str | None, revision: int) -> PublishResponse:
+def publish(session: Session, draft_id: str, token: str | None, revision: int,
+            user_id: str | None = None) -> PublishResponse:
     """Re-validate everything on the server and publish atomically."""
-    draft = _load(session, draft_id, token, lock=True)
+    draft = _load(session, draft_id, token, user_id, lock=True)
     if revision != draft.revision:
         raise AppError(409, "stale_revision", "The draft changed since you validated it. Validate again.",
                        {"current_revision": draft.revision})

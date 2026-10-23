@@ -8,11 +8,32 @@ It will have three connected experiences:
 - **Detective Mysteries:** original fictional cases with suspects, evidence, timelines, and a final accusation.
 - **Mystery Lab:** create puzzles, check them for contradictions, and confirm they have exactly one solution.
 
-> **Status: Phase 5 (Mystery Lab).** All three experiences are in place: the Logic Puzzle Arena, Detective Mysteries, and the Mystery Lab for authoring puzzles. Accounts, AI assistance, and deployment come next; see [Roadmap](#roadmap).
+> **Status: Phase 6 (accounts and saved progress).** All three experiences are in place, and players can now create an account to save their progress across devices and own their Lab drafts. Playing without an account still works. AI assistance and deployment come later; see [Roadmap](#roadmap).
 
 ---
 
 ## What works now
+
+### Phase 6: accounts and saved progress (`/register`, `/signin`, `/account`)
+
+- **Accounts:** register with an email address, display name, and password, then sign in and out. Passwords are hashed with **Argon2id**; only the hash is stored.
+- **Server-side sessions:** a random session id in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` in production). Only a SHA-256 hash of the id is stored. Sessions expire after 14 days, are renewed at every sign-in, and are revoked on the server at sign-out.
+- **Request protection:**
+  - **CSRF:** a per-session CSRF token on every state-changing request, plus an origin check.
+  - **CORS:** exact origins only (`*` is refused).
+  - **Rate limits:** sign-in, registration, and password checks are limited, with the counters stored in PostgreSQL so every worker shares them.
+- **Saved progress:** Arena grid marks and notes, and the case notebook (notes, working theory, evidence links, accepted hint facts), are saved to the account.
+  - **On every device:** progress resumes wherever the player signs in.
+  - **Per version:** each record belongs to the exact published version, so an update never reinterprets old progress.
+  - **No overwrites:** saves use a revision number, so a stale tab or device can never silently overwrite newer progress; the player chooses which version to keep.
+  - **Server-verified completion:** a puzzle or case is marked solved only by the server's own answer check; the client cannot mark it solved.
+- **Dashboard and settings:**
+  - **Dashboard:** recent Arena and case activity, unfinished and completed items, and Resume links.
+  - **Settings:** change the display name or password (a password change signs out other devices), sign out other devices, or delete the account.
+- **Lab ownership:** drafts created while signed in belong to the account and only the owner can open them. Anonymous edit-key drafts still work, and can be **claimed** into an account; the key then stops working.
+- **Anonymous play still works.** Progress then stays in the browser, and the page says so. An explicit **Import from this browser** moves it into an account.
+- **Not included:** no password reset by email (no email service is configured), no email verification, and no AI features.
+- **Details:** see [`docs/accounts.md`](docs/accounts.md).
 
 ### Phase 5: Mystery Lab (`/lab`)
 
@@ -21,7 +42,7 @@ It will have three connected experiences:
 - **Preview** a draft exactly as the Arena would show it.
 - **Publish safely:** the server re-validates on every publish, and only a proven-UNIQUE puzzle becomes a **new version**. Published versions are never modified, and a failed publish writes nothing.
 - **Generate candidate puzzles:** plant an answer, add true clues until the puzzle is unique, then remove clues one at a time, re-checking uniqueness after each removal. The result is a draft, not a published puzzle.
-- **Access:** there are no accounts yet. Each draft has a private edit key kept in the browser, and the Lab is off in production unless `LAB_ENABLED=true`.
+- **Access:** drafts created while signed in belong to the account (Phase 6). Anonymous drafts have a private edit key kept in the browser. The Lab is off in production unless `LAB_ENABLED=true`.
 - **Details:** see [`docs/mystery-lab.md`](docs/mystery-lab.md).
 
 ### Phase 4: Detective Mysteries (`/cases`)
@@ -36,7 +57,7 @@ It will have three connected experiences:
 
 - **Puzzles:** four published, solver-verified puzzles, stored in PostgreSQL as immutable versions. They cover grid, ordering, and truth-and-lie types.
 - **Seeding:** a repeatable seed command publishes a puzzle **only** if the solver proves it has exactly one solution.
-- **Playing:** browse puzzles, read the clues, and mark the grid by mouse or keyboard. Notes are kept in the browser. Restart at any time.
+- **Playing:** browse puzzles, read the clues, and mark the grid by mouse or keyboard. Notes and marks are kept in the browser, or in your account when signed in (Phase 6). Restart at any time.
 - **Answer checks:** done **on the server** by the solver's independent checker. A wrong answer reveals only how many clues are broken.
 - **Hints:** come from the solver's forced deductions (never guesses), cite the clue they rely on, and point out a mark that contradicts the clues.
 - **Privacy:** public API responses never include the solution, and tests check this.
@@ -87,13 +108,16 @@ backend/
   app/
     main.py              # create_app() application factory
     api/router.py        # mounts every route under /api
-    api/routes/health.py # GET /api/health
+    api/deps.py          # session lookup, CSRF rules, session cookie
+    api/routes/          # health, auth, account, progress (/me), arena, cases, lab
     core/config.py       # settings from environment / backend/.env
     core/errors.py       # consistent JSON error responses
+    core/security.py     # Argon2id hashing, session and CSRF tokens
+    core/origin.py       # refuses state-changing requests from other sites
     core/logging.py
     db/base.py           # SQLAlchemy Base with naming conventions
     db/session.py        # engine, per-request sessions (always closed)
-    models/              # ORM models: app_metadata, puzzles, puzzle_versions, puzzle_attempts, cases, case_versions, lab_drafts
+    models/              # ORM models: puzzles, cases, lab_drafts, users, user_sessions, auth_rate_limits, arena/case progress
     content/             # seed content: Arena puzzles and detective cases
     schemas/             # Pydantic response models
     services/health.py   # the database check itself
@@ -103,6 +127,8 @@ backend/
     services/case_publishing.py  # dossier integrity checks + case publishing
     services/lab.py      # Mystery Lab: drafts, validation, preview, publishing
     services/lab_generator.py  # solver-verified puzzle generation
+    services/auth.py     # registration, sign-in, sessions, rate limits, account settings
+    services/progress.py # saved progress: validation, revisions, server-recorded results
     seed.py              # python -m app.seed
   solver/                # standalone constraint solver (see solver/README.md)
     model.py             # puzzle, category, constraint, and claim definitions
@@ -115,7 +141,7 @@ backend/
     examples.py          # verified example puzzles
   alembic/               # migration environment and versions/
   scripts/setup_local_db.sql  # one-time local database + role setup
-  tests/                 # api/, db/, config, and solver/ tests
+  tests/                 # api/, db/, config, solver/, arena/, cases/, lab/, accounts/ tests
   alembic.ini
   pyproject.toml         # dependencies and pytest settings
   requirements.lock.txt  # exact, tested dependency versions
@@ -129,6 +155,9 @@ frontend/
     features/arena/      # Arena list, puzzle page, grid, progress storage, and tests
     features/cases/      # case list, investigation workspace, model, and tests
     features/lab/        # Lab landing page, draft editor, constraint editor, and tests
+    features/auth/       # session state (AuthProvider), sign-in and registration pages
+    features/account/    # dashboard and settings pages
+    features/progress/   # account-backed progress syncing and save-status display
     pages/               # route pages
     test/                # test setup and helpers
   vite.config.ts         # dev proxy and Vitest config
@@ -205,8 +234,9 @@ code .env                      # set DB_PASSWORD to the app role password
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Local connection details. Special characters in the password are fine; the app escapes them when building the URL. |
 | `DATABASE_URL` | Optional full URL for hosted databases (e.g. Neon). Takes priority over the `DB_*` values. `postgres://` and `postgresql://` URLs are both accepted. |
 | `TEST_DB_NAME` | Disposable database for integration tests, using the same credentials. The name **must end in `_test`**; the tests refuse to run otherwise because they empty it. |
-| `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API. `*` is rejected in production. |
-| `LAB_ENABLED` | Turns the Mystery Lab on or off. When unset, it's on except in production. There are no accounts yet, so keep it off on public deployments. |
+| `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API (exact origins; `*` is rejected because sessions use cookies). Also used to refuse writes from other sites. |
+| `LAB_ENABLED` | Turns the Mystery Lab on or off. When unset, it's on except in production. |
+| `SESSION_*`, `AUTH_*` | Optional session lifetime, cookie, and rate-limit settings. The defaults suit local development; see [`docs/accounts.md`](docs/accounts.md#configuration). |
 | `APP_ENV` | `development`, `test`, or `production`. Production disables `/api/docs`. |
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, or `ERROR`. |
 
@@ -220,7 +250,7 @@ From `backend/`:
 
 ```powershell
 .\.venv\Scripts\alembic upgrade head     # create or upgrade tables in a fresh or existing database
-.\.venv\Scripts\alembic current          # show the database's migration version (expect: 0004 (head))
+.\.venv\Scripts\alembic current          # show the database's migration version (expect: 0005 (head))
 .\.venv\Scripts\alembic history          # list all migrations
 .\.venv\Scripts\alembic upgrade head --sql   # preview the SQL without running it
 ```
@@ -232,6 +262,7 @@ Migrations:
 - `0002` adds the Arena tables (`puzzles`, `puzzle_versions`, `puzzle_attempts`).
 - `0003` adds detective cases (`cases`, `case_versions`, and `puzzles.kind`).
 - `0004` adds Mystery Lab drafts (`lab_drafts`).
+- `0005` adds accounts, sessions, rate-limit counters, saved progress, and draft ownership (`users`, `user_sessions`, `auth_rate_limits`, `arena_progress`, `case_progress`, `lab_drafts.owner_id`). Existing drafts are unchanged.
 
 ### 4b. Seed the Arena puzzles and detective cases
 
@@ -271,6 +302,7 @@ Then open **http://localhost:5173**.
 - **Arena** in the header (or **http://localhost:5173/arena**) lists the playable puzzles.
 - **Cases** (or **http://localhost:5173/cases**) lists the detective cases.
 - **Lab** (or **http://localhost:5173/lab**) opens the puzzle-authoring workspace.
+- **Sign in** (top right) leads to sign-in and registration. When signed in, **Account** shows your progress and settings.
 
 | URL | What |
 |---|---|
@@ -291,6 +323,7 @@ Then open **http://localhost:5173**.
 .\.venv\Scripts\python -m pytest tests/arena            # Arena API, seeding, and contract tests (need the test DB)
 .\.venv\Scripts\python -m pytest tests/cases            # Detective Mysteries API, publishing, and contract tests (need the test DB)
 .\.venv\Scripts\python -m pytest tests/lab              # Mystery Lab drafts, validation, publishing, generator (need the test DB)
+.\.venv\Scripts\python -m pytest tests/accounts         # accounts, sessions, CSRF, rate limits, saved progress, Lab ownership (need the test DB)
 .\.venv\Scripts\python -m solver.examples               # run the example puzzles
 ```
 
@@ -323,7 +356,11 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 | Status panel: **"API unreachable"** | The backend isn't running. Start Terminal 1. Check http://localhost:8000/api/health directly. |
 | Status panel: **"Database unavailable"** (HTTP 503) | PostgreSQL is stopped or `backend/.env` is wrong. Check the service with `Get-Service postgresql*`, check credentials in `.env`, and look at the backend terminal log, which names the error type. |
 | Status panel: Migration **"Not applied"** | Run `.\.venv\Scripts\alembic upgrade head` in `backend/`. |
-| Lab says **"This browser does not hold the edit key"** | Drafts can only be opened in the browser that created them (the key is in this site's local storage). Create a new draft, or open the original browser. |
+| Lab says **"This browser does not hold the edit key"** | Anonymous drafts can only be opened in the browser that created them (the key is in this site's local storage). If the draft belongs to your account, sign in. To keep an anonymous draft in your account, open the Lab in its original browser while signed in and choose **Claim to my account**. |
+| **"Too many attempts"** when signing in | Too many failed sign-ins for that email or from this computer. Wait for the time shown (15 minutes by default). |
+| Signed out unexpectedly / **"Your session has ended"** | The session expired (14 days), you signed out elsewhere, or your password was changed on another device. Sign in again. Unsaved changes stay on the open page until you leave it. |
+| Sign-in works locally but **not in production** | Production requires HTTPS (the session cookie is `Secure`) and the frontend origin in `CORS_ORIGINS`. See [`docs/accounts.md`](docs/accounts.md#local-http-versus-production-https). |
+| "Forgot password" | Password reset by email is not available yet; no email service is configured. |
 | `/api/lab/...` returns **404** in production | The Lab is off in production unless `LAB_ENABLED=true`. |
 | Cases page says **"No cases have been published yet"** | Run `.\.venv\Scripts\alembic upgrade head`, then `.\.venv\Scripts\python -m app.seed` in `backend/`. |
 | Arena says **"No puzzles have been published yet"** | Run `.\.venv\Scripts\alembic upgrade head`, then `.\.venv\Scripts\python -m app.seed` in `backend/`. |
@@ -344,7 +381,8 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 
 Planned but **not yet implemented**:
 
-- **Phase 6:** user accounts, saved progress, settings, optional AI assistance. The solver's results always take priority.
+- **Optional AI assistance** (deferred from Phase 6). The solver's results would always take priority.
+- **Email-based features:** password reset and email verification, once an email provider is chosen.
 - **Phase 7:** end-to-end tests, security review, deployment (Render + Neon candidates), public demo.
 
-Phases 1–5 (foundation, solver, Logic Puzzle Arena, Detective Mysteries, Mystery Lab) are done. Accounts, AI features, and deployment do not exist yet.
+Phases 1–6 (foundation, solver, Logic Puzzle Arena, Detective Mysteries, Mystery Lab, accounts and saved progress) are done. AI features and deployment do not exist yet.

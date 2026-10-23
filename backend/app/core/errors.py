@@ -23,23 +23,26 @@ class AppError(Exception):
     contain private data (solutions, stack traces, connection details).
     """
 
-    def __init__(self, status_code: int, code: str, message: str, details=None):
+    def __init__(self, status_code: int, code: str, message: str, details=None,
+                 headers: dict[str, str] | None = None):
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
         self.details = details
+        self.headers = headers
 
 
-def _error(status_code: int, code: str, message: str, details=None) -> JSONResponse:
+def _error(status_code: int, code: str, message: str, details=None,
+           headers: dict[str, str] | None = None) -> JSONResponse:
     body: dict = {"error": {"code": code, "message": message}}
     if details is not None:
         body["error"]["details"] = details
-    return JSONResponse(status_code=status_code, content=body)
+    return JSONResponse(status_code=status_code, content=body, headers=headers)
 
 
 async def app_error_handler(request: Request, exc: AppError):
-    return _error(exc.status_code, exc.code, exc.message, exc.details)
+    return _error(exc.status_code, exc.code, exc.message, exc.details, exc.headers)
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):

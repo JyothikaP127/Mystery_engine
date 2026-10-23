@@ -13,6 +13,7 @@ import logging
 import re
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -223,17 +224,26 @@ def validate_assignment(p: LoadedPuzzle, assignment: dict[str, str]) -> dict[str
     return full
 
 
-def check_answer(session: Session, slug: str, request: CheckRequest) -> CheckResponse:
+# Called inside the answer-check transaction to record the result on a
+# signed-in player's saved progress: (puzzle, correct, broken/contradicted count).
+CheckRecorder = Callable[[LoadedPuzzle, bool, int], None]
+HintRecorder = Callable[[LoadedPuzzle], None]
+
+
+def check_answer(session: Session, slug: str, request: CheckRequest,
+                 record: CheckRecorder | None = None) -> CheckResponse:
     p = load_published(session, slug)
     _require_version(p, request.version)
     full = validate_assignment(p, request.assignment)
     verdict = check_assignment(p.definition, full)
+    failed = set(verdict.failed_constraint_ids)
+    broken = 0 if verdict.valid else sum(1 for clue in p.clues if failed & set(clue["constraint_ids"]))
     session.add(PuzzleAttempt(puzzle_version_id=p.version_id, is_correct=verdict.valid))
+    if record is not None:
+        record(p, verdict.valid, broken)
     session.commit()
     if verdict.valid:
         return CheckResponse(correct=True, message="Solved! Every clue is satisfied.", broken_clue_count=0)
-    failed = set(verdict.failed_constraint_ids)
-    broken = sum(1 for clue in p.clues if failed & set(clue["constraint_ids"]))
     noun = "clue is" if broken == 1 else "clues are"
     return CheckResponse(
         correct=False,
@@ -342,12 +352,15 @@ def compute_hint(p: LoadedPuzzle, placed: dict[str, str], ruled_out: set[tuple[s
     return HintOutcome("hint", next(t for t in result.trace if t.step == hint.step), False)
 
 
-def get_hint(session: Session, slug: str, request: HintRequest) -> HintResponse:
+def get_hint(session: Session, slug: str, request: HintRequest, record: HintRecorder | None = None) -> HintResponse:
     p = load_published(session, slug)
     _require_version(p, request.version)
     _validate_ids(p, list(request.placed.items()), "placed marks")
     _validate_ids(p, [tuple(x) for x in request.ruled_out], "crossed-out marks")
     outcome = compute_hint(p, dict(request.placed), {tuple(x) for x in request.ruled_out})
+    if record is not None and outcome.status == "hint":
+        record(p)
+        session.commit()
 
     if outcome.status == "conflict":
         return HintResponse(

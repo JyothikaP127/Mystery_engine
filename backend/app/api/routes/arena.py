@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
+from app.api.deps import Player
 from app.db.session import get_db
 from app.schemas.arena import (
     CheckRequest,
@@ -15,7 +16,7 @@ from app.schemas.arena import (
     PuzzleDetail,
     PuzzleList,
 )
-from app.services import arena
+from app.services import arena, progress
 
 router = APIRouter(prefix="/arena", tags=["arena"])
 
@@ -49,20 +50,21 @@ def get_puzzle(slug: SlugPath, db: DbSession) -> PuzzleDetail:
 
 @router.post("/puzzles/{slug}/check", response_model=CheckResponse, responses=_errors,
              summary="Check a completed grid")
-def check_answer(slug: SlugPath, body: CheckRequest, db: DbSession) -> CheckResponse:
+def check_answer(slug: SlugPath, body: CheckRequest, db: DbSession, user: Player) -> CheckResponse:
     """Verify a complete assignment on the server.
 
     Returns 200 with `correct` true/false for a well-formed, complete grid
     (only the number of broken clues is revealed), or 422 if the submission
-    is malformed or incomplete. Each check is recorded anonymously.
+    is malformed or incomplete. Each check is recorded anonymously; for a signed-in
+    player (with a valid CSRF token) the result is also saved to their progress.
     """
-    return arena.check_answer(db, slug, body)
+    return arena.check_answer(db, slug, body, record=progress.arena_recorders(db, user)[0])
 
 
 @router.post("/puzzles/{slug}/hint", response_model=HintResponse, responses=_errors,
              summary="Get the next justified deduction")
-def get_hint(slug: SlugPath, body: HintRequest, db: DbSession) -> HintResponse:
+def get_hint(slug: SlugPath, body: HintRequest, db: DbSession, user: Player) -> HintResponse:
     """Return one deduction the solver proved from the clues alone (never a guess),
     skipping what the player has already marked. If a mark contradicts a proven
     deduction, that deduction is returned with status `conflict`."""
-    return arena.get_hint(db, slug, body)
+    return arena.get_hint(db, slug, body, record=progress.arena_recorders(db, user)[1])

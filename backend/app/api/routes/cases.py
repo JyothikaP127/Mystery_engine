@@ -5,10 +5,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
+from app.api.deps import Player
 from app.db.session import get_db
 from app.schemas.arena import CheckRequest, ErrorResponse, HintRequest
 from app.schemas.cases import AccuseResponse, CaseDetail, CaseHintResponse, CaseList
-from app.services import cases
+from app.services import cases, progress
 
 router = APIRouter(prefix="/cases", tags=["cases"])
 
@@ -41,19 +42,19 @@ def get_case(slug: SlugPath, db: DbSession) -> CaseDetail:
 
 
 @router.post("/{slug}/accuse", response_model=AccuseResponse, responses=_errors, summary="Make an accusation")
-def accuse(slug: SlugPath, body: CheckRequest, db: DbSession) -> AccuseResponse:
+def accuse(slug: SlugPath, body: CheckRequest, db: DbSession, user: Player) -> AccuseResponse:
     """Submit a complete account (`assignment`: every non-suspect entity -> suspect).
 
     Checked on the server with the solver's independent verifier. A wrong
     account reveals only how many evidence items contradict it; the culprit
     and epilogue are returned only for a correct account.
     """
-    return cases.accuse(db, slug, body)
+    return cases.accuse(db, slug, body, record=progress.case_recorders(db, user)[0])
 
 
 @router.post("/{slug}/hint", response_model=CaseHintResponse, responses=_errors,
              summary="Get the next fact the evidence proves")
-def get_hint(slug: SlugPath, body: HintRequest, db: DbSession) -> CaseHintResponse:
+def get_hint(slug: SlugPath, body: HintRequest, db: DbSession, user: Player) -> CaseHintResponse:
     """One forced solver deduction (never a guess), linked to the evidence behind it.
     `placed` is the player's working theory; `ruled_out` lists pairs already excluded."""
-    return cases.get_hint(db, slug, body)
+    return cases.get_hint(db, slug, body, record=progress.case_recorders(db, user)[1])

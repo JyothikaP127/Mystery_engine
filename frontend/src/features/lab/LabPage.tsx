@@ -3,18 +3,31 @@ import { Link, useNavigate } from "react-router";
 
 import { listPuzzles, type PuzzleSummary } from "../../api/arena";
 import { ApiError } from "../../api/http";
-import { createDraft, draftFromPuzzle, generatePuzzle, lookupDrafts, type DraftSummary, type GenerationReport } from "../../api/lab";
-import { primaryButton, secondaryButton } from "../../components/buttons";
-import { loadKeys, rememberKey } from "./labStore";
+import {
+  claimDraft,
+  createDraft,
+  draftFromPuzzle,
+  generatePuzzle,
+  listMyDrafts,
+  lookupDrafts,
+  type DraftSummary,
+  type GenerationReport,
+} from "../../api/lab";
+import { primaryButton, secondaryButton, smallButton } from "../../components/buttons";
+import { useAuth } from "../auth/AuthProvider";
+import { forgetKey, loadKeys, rememberKey } from "./labStore";
 import { StatusBadge } from "./StatusBadge";
 
-type ListState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; items: DraftSummary[] };
+type ListState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; items: DraftSummary[]; keyed: DraftSummary[] };
 
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 const field = "rounded-sm border border-paper/20 bg-ink-raised px-2 py-1.5 text-sm text-paper";
 
 export function LabPage() {
   const navigate = useNavigate();
+  const auth = useAuth();
+  const signedIn = auth.status === "authenticated";
+  const [claiming, setClaiming] = useState<string | null>(null);
   const [list, setList] = useState<ListState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
@@ -24,11 +37,17 @@ export function LabPage() {
   const [fromSlug, setFromSlug] = useState("");
 
   useEffect(() => {
+    if (auth.status === "loading") return;
     const controller = new AbortController();
     setList({ kind: "loading" });
     const keys = loadKeys();
-    lookupDrafts(keys, controller.signal)
-      .then((r) => setList({ kind: "ready", items: r.items }))
+    // Signed in: the account's own drafts, plus any keyed drafts this browser
+    // holds (which can be claimed). Anonymous: keyed drafts only.
+    const keyed = keys.length || !signedIn ? lookupDrafts(keys, controller.signal) : Promise.resolve({ items: [] });
+    Promise.all([signedIn ? listMyDrafts(controller.signal) : null, keyed])
+      .then(([mine, held]) =>
+        setList(mine ? { kind: "ready", items: mine.items, keyed: held.items } : { kind: "ready", items: held.items, keyed: [] }),
+      )
       .catch((e: unknown) => {
         if (!controller.signal.aborted) setList({ kind: "error", message: message(e, "Your drafts could not be loaded.") });
       });
@@ -36,15 +55,32 @@ export function LabPage() {
       .then((r) => setPublished(r.items))
       .catch(() => setPublished([]));
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, auth.status, auth.workingUserId, signedIn]);
+
+  const claim = async (id: string) => {
+    const token = loadKeys().find((k) => k.id === id)?.token;
+    if (!token) return;
+    setClaiming(id);
+    setActionError(null);
+    try {
+      await claimDraft(id, token);
+      forgetKey(id); // the key no longer opens anything
+      setAttempt((n) => n + 1);
+    } catch (e) {
+      setActionError(message(e, "That draft could not be claimed."));
+    } finally {
+      setClaiming(null);
+    }
+  };
 
   const open = useCallback(
-    async (action: string, run: () => Promise<{ draft: { id: string }; token: string; report?: GenerationReport }>) => {
+    async (action: string, run: () => Promise<{ draft: { id: string }; token: string | null; report?: GenerationReport }>) => {
       setBusy(action);
       setActionError(null);
       try {
         const result = await run();
-        rememberKey({ id: result.draft.id, token: result.token });
+        // Signed in, drafts belong to the account and there is no key to keep.
+        if (result.token) rememberKey({ id: result.draft.id, token: result.token });
         navigate(`/lab/${result.draft.id}`, { state: result.report ? { report: result.report } : undefined });
       } catch (e) {
         setActionError(message(e, "That did not work. Please try again."));
@@ -63,10 +99,21 @@ export function LabPage() {
         Write clues as formal rules the solver understands, check them on the server, and publish to the Arena only when
         the solver proves there is exactly one solution.
       </p>
-      <p className="mt-3 max-w-prose rounded-sm border-l-2 border-brass pl-3 text-sm text-paper-muted">
-        There are no accounts yet. Each draft has a private edit key kept in this browser; anyone with the key can edit
-        the draft. Clearing this site's data forgets your keys.
-      </p>
+      {signedIn ? (
+        <p className="mt-3 max-w-prose rounded-sm border-l-2 border-brass pl-3 text-sm text-paper-muted">
+          Drafts you create now belong to your account, {auth.user?.display_name}. Only you can open them, from any device
+          where you are signed in.
+        </p>
+      ) : (
+        <p className="mt-3 max-w-prose rounded-sm border-l-2 border-brass pl-3 text-sm text-paper-muted">
+          You are not signed in. Each draft you create gets a private edit key kept in this browser; anyone with the key can
+          edit the draft, and clearing this site's data forgets your keys.{" "}
+          <Link to="/signin?next=%2Flab" className="text-brass hover:underline">
+            Sign in
+          </Link>{" "}
+          to keep drafts in your account instead.
+        </p>
+      )}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="start-heading" className="rounded-sm border border-paper/15 p-5">
@@ -179,7 +226,9 @@ export function LabPage() {
           </div>
         )}
         {list.kind === "ready" && list.items.length === 0 && (
-          <p className="mt-3 text-paper-muted">No drafts in this browser yet. Start one above.</p>
+          <p className="mt-3 text-paper-muted">
+            {signedIn ? "No drafts in your account yet. Start one above." : "No drafts in this browser yet. Start one above."}
+          </p>
         )}
         {list.kind === "ready" && list.items.length > 0 && (
           <ul className="mt-3 space-y-2">
@@ -203,6 +252,33 @@ export function LabPage() {
           </ul>
         )}
       </section>
+
+      {list.kind === "ready" && list.keyed.length > 0 && (
+        <section aria-labelledby="keyed-heading" className="mt-10">
+          <h2 id="keyed-heading" className="font-mono text-xs uppercase tracking-[0.2em] text-brass">
+            Drafts in this browser (edit keys)
+          </h2>
+          <p className="mt-2 max-w-prose text-sm text-paper-muted">
+            These drafts were made without an account. Claim one to move it into your account; its edit key then stops working,
+            so nobody else holding a copy of the key can open it.
+          </p>
+          <ul className="mt-3 space-y-2">
+            {list.keyed.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-paper/15 p-4">
+                <Link to={`/lab/${d.id}`} className="min-w-0 text-paper hover:text-brass focus-visible:outline-2 focus-visible:outline-brass">
+                  {d.title}
+                </Link>
+                <span className="flex items-center gap-3">
+                  <StatusBadge status={d.status} />
+                  <button type="button" className={smallButton} disabled={claiming !== null} onClick={() => void claim(d.id)}>
+                    {claiming === d.id ? "Claiming…" : "Claim to my account"}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

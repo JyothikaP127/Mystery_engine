@@ -38,10 +38,24 @@ class Settings(BaseSettings):
     # Comma-separated list in the environment, e.g. "http://localhost:5173".
     cors_origins: str = "http://localhost:5173"
 
-    # Mystery Lab (puzzle authoring). There are no user accounts yet, so the
-    # Lab is meant for local or trusted use. Unset = enabled except in
-    # production; set LAB_ENABLED=true/false to decide explicitly.
+    # Mystery Lab (puzzle authoring). Unset = enabled except in production;
+    # set LAB_ENABLED=true/false to decide explicitly. Drafts made while signed
+    # in belong to the account; anonymous drafts still use edit keys.
     lab_enabled: bool | None = None
+
+    # Accounts and sessions. The session cookie holds a random id; only its
+    # SHA-256 hash is stored. Secure defaults to on in production (HTTPS).
+    session_cookie_name: str = Field(default="mystery_session", pattern=r"^[A-Za-z0-9_\-]{1,64}$")
+    session_ttl_hours: int = Field(default=336, ge=1, le=2160)  # 14 days
+    session_cookie_secure: bool | None = None
+    session_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+
+    # Rate limits for sign-in, registration, and password-checked actions.
+    # Counters live in PostgreSQL, so they hold across workers and restarts.
+    auth_window_minutes: int = Field(default=15, ge=1, le=1440)
+    auth_max_failures_per_account: int = Field(default=5, ge=1, le=1000)
+    auth_max_failures_per_client: int = Field(default=30, ge=1, le=100000)
+    auth_max_registrations_per_client: int = Field(default=10, ge=1, le=100000)
 
     database_url: SecretStr | None = None
     db_host: str | None = None
@@ -76,7 +90,21 @@ class Settings(BaseSettings):
                 )
         if self.app_env == "production" and "*" in self.cors_origin_list:
             raise ValueError("CORS_ORIGINS must not contain '*' in production.")
+        if "*" in self.cors_origin_list:
+            # Cookies are sent with API requests, so the browser must only
+            # share responses with listed origins.
+            raise ValueError("CORS_ORIGINS must list exact origins; '*' is not allowed with cookie sessions.")
+        if self.app_env == "production" and self.session_cookie_secure is False:
+            raise ValueError("SESSION_COOKIE_SECURE cannot be false in production (sessions require HTTPS).")
+        if self.session_cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError("SESSION_COOKIE_SAMESITE=none requires a Secure cookie (HTTPS).")
         return self
+
+    @property
+    def cookie_secure(self) -> bool:
+        if self.session_cookie_secure is not None:
+            return self.session_cookie_secure
+        return self.app_env == "production"
 
     @property
     def lab_active(self) -> bool:

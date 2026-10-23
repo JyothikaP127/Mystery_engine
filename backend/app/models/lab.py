@@ -5,9 +5,16 @@ A draft is editable work in progress, kept apart from the immutable
 gate and creates a *new* puzzle version; a draft never edits a published
 version.
 
-Access model (no user accounts yet): each draft has a random edit key that
-is shown once, to the browser that created it, and stored here only as a
-SHA-256 hash. The whole Lab can be switched off with LAB_ENABLED.
+Access model:
+
+* Drafts made while signed in belong to that account (``owner_id``) and are
+  reachable only through the owner's session. They have no edit key.
+* Drafts made without an account (and drafts from Phase 5) have a random edit
+  key, shown once and stored here only as a SHA-256 hash.
+* An owner can *claim* a keyed draft by presenting its key; the key is then
+  erased, so it can never be used again (no takeover of a claimed draft).
+
+The whole Lab can be switched off with LAB_ENABLED.
 """
 
 from datetime import datetime
@@ -28,10 +35,15 @@ class LabDraft(Base):
     __table_args__ = (
         CheckConstraint(_in("origin", DRAFT_ORIGINS), name="origin"),
         CheckConstraint("revision >= 1", name="revision_positive"),
+        # Every draft is reachable somehow: by its owner or by its edit key.
+        CheckConstraint("owner_id IS NOT NULL OR token_hash IS NOT NULL", name="has_access_path"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)  # random UUID
-    token_hash: Mapped[str] = mapped_column(String(64))
+    # Null for account-owned drafts (and for claimed drafts: the key is erased).
+    token_hash: Mapped[str | None] = mapped_column(String(64))
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Incremented on every save; clients must send the revision they edited.
     revision: Mapped[int] = mapped_column(Integer, server_default="1")
     title: Mapped[str] = mapped_column(String(120))

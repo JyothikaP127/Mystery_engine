@@ -151,7 +151,7 @@ How a hint is chosen:
 - **Checking:** **Check answer** is enabled only when every item is placed. The server's verdict decides "Solved", and a solved grid becomes read-only.
 - **Narrow screens:** each table scrolls horizontally inside its own box, so cells never shrink below a readable size.
 
-**Progress is stored in the browser only.**
+**Signed-in players' progress is saved to their account** (Phase 6; see [`accounts.md`](accounts.md#saved-progress)). **For anonymous players, progress is stored in the browser only.**
 - What's stored: marks, notes, check count, hint count, and the solved flag, in `localStorage` under `mystery-engine:arena:<slug>:v<version>`.
 - Notes never leave the browser.
 - Restart clears marks, hints, and the result, but keeps notes.

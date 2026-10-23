@@ -14,6 +14,7 @@ from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.limits import BodySizeLimitMiddleware
+from app.core.origin import OriginCheckMiddleware
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 
@@ -52,11 +53,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Arena requests are small; 64 KiB is far above any legitimate body.
     # Added before CORS so CORS (outermost) also covers its 413 responses.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=64 * 1024)
+    # Refuse writes sent by pages on unlisted sites (CSRF defence in depth).
+    app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.cors_origin_list)
+    # Credentials are allowed because sessions use a cookie; origins are an
+    # exact list (Settings rejects "*").
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Content-Type", "Authorization", "X-Lab-Token"],
+        allow_headers=["Content-Type", "Authorization", "X-Lab-Token", "X-CSRF-Token"],
     )
     register_error_handlers(app)
     app.include_router(api_router)
