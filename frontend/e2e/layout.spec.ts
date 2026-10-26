@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 
 import { expectNoSidewaysScroll, register } from "./helpers";
 
-const PUBLIC = ["/", "/arena", "/arena/garden-party", "/cases", "/cases/wexcombe-sapphire", "/lab", "/signin", "/register"];
+const PUBLIC = ["/", "/status", "/arena", "/arena/garden-party", "/cases", "/cases/wexcombe-sapphire", "/lab", "/signin", "/register"];
 const PRIVATE = ["/account", "/account/settings", "/arena/garden-party", "/cases/wexcombe-sapphire", "/lab"];
 
 test("every page fits the screen, signed out and signed in", async ({ page }) => {
@@ -21,6 +21,24 @@ test("every page fits the screen, signed out and signed in", async ({ page }) =>
     await expect(page.getByRole("main")).not.toContainText(/Loading|Checking your account/, { timeout: 15_000 });
     await expectNoSidewaysScroll(page, `${path} (signed in)`);
   }
+});
+
+test("the home page features real content at phone, tablet, and desktop widths", async ({ page }) => {
+  for (const width of [375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    for (const name of ["Featured puzzles", "Featured cases"]) {
+      const cards = page.getByRole("region", { name }).getByRole("article");
+      await expect(cards).toHaveCount(3);
+      const tops = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      // One column on phones, two on tablets ("sm"), three on desktops ("lg").
+      expect(tops.filter((t) => t === tops[0]).length, `${name} at ${width}px`).toBe(width >= 1024 ? 3 : width >= 640 ? 2 : 1);
+    }
+    await expectNoSidewaysScroll(page, `/ at ${width}px`);
+  }
+  await page.getByRole("region", { name: "Featured cases" }).getByRole("link", { name: /^Open / }).first().click();
+  await expect(page).toHaveURL(/\/cases\/[a-z0-9-]+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("navigation works by keyboard and reflects the session", async ({ page }) => {

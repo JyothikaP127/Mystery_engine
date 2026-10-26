@@ -68,6 +68,13 @@ All solver results below were re-checked by the brute-force reference while the 
 | **The Wexcombe Sapphire** (easy) | Country-house dinner party | Locations at 22:00 plus arrival order (`same`, `offset`, `before`, `different`) | UNIQUE; solved entirely by forced deductions (0 search nodes) |
 | **The Marlow Ledger** (medium) | Auction-house vault | A tightly ordered timeline of 15-minute slots (`offset`, `before`, `adjacent`) plus items carried | UNIQUE; solved entirely by forced deductions |
 | **Silence at Halvard Station** (hard) | Polar research station | Four statements, **exactly one false** (`truth_count`), plus keycard logs | UNIQUE; 11 forced steps, then case analysis (2 search nodes) |
+| **The Clockmaker's Commission** (easy) | Watchmaker's workshop | Benches and tools (`same`, `different`) | UNIQUE; forced deductions only |
+| **Lanterns over Lake Ondine** (medium) | Lakeside festival | A strict launch order (`offset`, `before`) plus lanterns | UNIQUE; forced deductions only |
+| **The Night Train to Vellmar** (medium) | Sleeper train | Compartments in a row (`before`, `adjacent`) plus luggage | UNIQUE; forced deductions only |
+| **The Forged Folio** (hard) | University library | Four statements, **exactly one false**, plus request records | UNIQUE; case analysis (2 search nodes) |
+| **The Glasshouse Sabotage** (hard) | Botanic garden | Four statements, **exactly two true**, plus an "either … or" key rule | UNIQUE; forced deductions only |
+
+The five newer cases (slugs `clockmakers-commission`, `lake-ondine-lanterns`, `night-train-vellmar`, `forged-folio`, `glasshouse-sabotage`) were designed the same way: the formal facts were checked with the solver and the brute-force reference before the dossier was written around them, every fact has a piece of evidence, and the epilogue walks through the deduction. `tests/arena/test_new_content.py` checks each case's dossier, its single solution against both solvers, the expected culprit, that no fact is redundant, and that the summary, premise, and culprit rule never name the culprit. The API tests (`tests/cases/test_cases_api.py`) cover every shipped case for privacy and accusation.
 
 No evidence item is redundant: removing any constraint from any case leaves more than one solution.
 

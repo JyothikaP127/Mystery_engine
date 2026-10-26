@@ -7,11 +7,10 @@ Two kinds of protection:
   run at once per process; a request that finds every slot taken gets 503
   immediately instead of queueing threads, so bursts cannot exhaust the CPU.
 * **Quotas (production only, ``Settings.lab_public``).** Counted per account
-  when signed in, otherwise per client address plus one shared bucket for
-  all anonymous visitors (client addresses can be spoofed behind a proxy;
-  see docs/deployment.md). Counters reuse the ``auth_rate_limits`` table:
-  each increment is one atomic statement, committed before the work starts,
-  so parallel requests cannot slip past a limit.
+  (the production Lab needs a signed-in session). Counters reuse the
+  ``auth_rate_limits`` table: each increment is one atomic statement,
+  committed before the work starts, so parallel requests cannot slip past a
+  limit.
 """
 
 from __future__ import annotations
@@ -40,21 +39,19 @@ MAX_DRAFTS_PER_ACCOUNT = 100
 @dataclass(frozen=True)
 class Quota:
     per_account: int
-    per_client: int        # one anonymous client address
-    anonymous_total: int   # all anonymous visitors together
     window: timedelta
 
 
 HOUR = timedelta(hours=1)
 QUOTAS: dict[str, Quota] = {
     # New drafts: blank, copied from a puzzle, or generated.
-    "create": Quota(per_account=60, per_client=20, anonymous_total=300, window=HOUR),
+    "create": Quota(per_account=60, window=HOUR),
     # Validation and publishing (each runs the solver).
-    "solve": Quota(per_account=120, per_client=40, anonymous_total=600, window=HOUR),
+    "solve": Quota(per_account=120, window=HOUR),
     # Generation is the heaviest operation (up to 25 s of solver work).
-    "generate": Quota(per_account=10, per_client=5, anonymous_total=50, window=HOUR),
-    # Successful publications. Anonymous visitors cannot publish in production.
-    "publish": Quota(per_account=10, per_client=0, anonymous_total=0, window=timedelta(days=1)),
+    "generate": Quota(per_account=10, window=HOUR),
+    # Successful publications.
+    "publish": Quota(per_account=10, window=timedelta(days=1)),
 }
 
 
@@ -77,32 +74,19 @@ def _limit_reached(retry_after: int) -> AppError:
                     {"retry_after_seconds": retry_after}, headers={"Retry-After": str(retry_after)})
 
 
-def _buckets(action: str, user_id: str | None, client: str) -> list[tuple[str, int]]:
-    quota = QUOTAS[action]
-    if user_id is not None:
-        return [(bucket_key(f"lab-{action}-user", user_id), quota.per_account)]
-    return [(bucket_key(f"lab-{action}-client", client), quota.per_client),
-            (bucket_key(f"lab-{action}-anonymous", "all"), quota.anonymous_total)]
+def reserve(db: Session, action: str, user_id: str) -> list[str]:
+    """Count one ``action`` for the account, or refuse with 429.
 
-
-def reserve(db: Session, action: str, user_id: str | None, client: str) -> list[str]:
-    """Count one ``action`` against every bucket that applies, or refuse with 429.
-
-    Returns the buckets that were counted, so a caller can give the attempt
+    Returns the bucket that was counted, so a caller can give the attempt
     back with ``release`` when the work did not happen.
     """
-    window = QUOTAS[action].window
-    counted, refused = [], None
-    for bucket, limit in _buckets(action, user_id, client):
-        count, started = _hit(db, bucket, window)
-        counted.append(bucket)
-        if count > limit:
-            refused = _retry_after(started, window)
-            break
+    quota = QUOTAS[action]
+    bucket = bucket_key(f"lab-{action}-user", user_id)
+    count, started = _hit(db, bucket, quota.window)
     db.commit()
-    if refused is not None:
-        raise _limit_reached(refused)
-    return counted
+    if count > quota.per_account:
+        raise _limit_reached(_retry_after(started, quota.window))
+    return [bucket]
 
 
 def release(db: Session, buckets: list[str]) -> None:

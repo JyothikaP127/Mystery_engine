@@ -46,6 +46,18 @@ describe("Mystery Lab when signed in", () => {
     expect(screen.queryByRole("region", { name: "Drafts in this browser (edit keys)" })).not.toBeInTheDocument();
   });
 
+  it("in production, offers keyed drafts only for claiming (no link that would open them by key)", async () => {
+    rememberKey({ id: lookup.items[0]!.id, token: "key-1" });
+    const claimed = lookup.items[0]!;
+    mockApi({ [MINE]: () => json({ items: [] }), [LOOKUP]: () => json({ items: [claimed] }), [EDITABLE]: () => json(list) });
+    renderApp("/lab", { session: signedIn(), features: { lab: true, labRequiresAccount: true } });
+    const keyed = await screen.findByRole("region", { name: "Drafts in this browser (edit keys)" });
+    expect(within(keyed).getByText(claimed.title)).toBeInTheDocument();
+    expect(within(keyed).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(keyed).getByText(/must be claimed before you can open it/)).toBeInTheDocument();
+    expect(within(keyed).getByRole("button", { name: "Claim to my account" })).toBeEnabled();
+  });
+
   it("creates drafts in the account without storing an edit key", async () => {
     const user = userEvent.setup();
     const { requests } = mockApi({

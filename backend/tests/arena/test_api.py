@@ -9,7 +9,12 @@ from tests.arena.conftest import attempt_count, solution_of
 
 pytestmark = pytest.mark.integration
 
-SLUGS = ["garden-party", "midnight-race", "stolen-locket", "lighthouse-watch"]
+# Every shipped puzzle, easiest first, in the order the list endpoint returns them
+# (difficulty, then title).
+SLUGS = ["bakery-rush", "garden-party", "missing-trophy", "spice-market",
+         "museum-night-rounds", "platform-departures", "tea-room-rumours", "midnight-race",
+         "rooftop-observatory", "stolen-locket",
+         "cartographers-guild", "ferrow-isle-ferry", "harbour-regatta", "lighthouse-watch"]
 PRIVATE_KEYS = {"solution", "definition", "constraints", "constraint_ids", "content_hash",
                 "validation_stats", "validation_status", "claim", "assignment", "trace"}
 
@@ -46,10 +51,10 @@ def assert_no_solution_leak(payload, solution: dict[str, str]) -> None:
 
 def test_list_returns_published_puzzles_easiest_first(client):
     body = client.get("/api/arena/puzzles").json()
-    assert body["total"] == 4 and body["limit"] == 20 and body["offset"] == 0
-    assert [p["slug"] for p in body["items"]] == ["garden-party", "midnight-race", "stolen-locket", "lighthouse-watch"]
-    first = body["items"][0]
-    assert first == {
+    assert body["total"] == 14 and body["limit"] == 20 and body["offset"] == 0
+    assert [p["slug"] for p in body["items"]] == SLUGS
+    garden = next(p for p in body["items"] if p["slug"] == "garden-party")
+    assert garden == {
         "slug": "garden-party", "title": "The Garden Party",
         "summary": "Three guests, three pets, three drinks. Who brought what?",
         "difficulty": "easy", "puzzle_type": "grid", "version": 1,
@@ -59,9 +64,9 @@ def test_list_returns_published_puzzles_easiest_first(client):
 
 def test_list_pagination_and_bounds(client):
     page = client.get("/api/arena/puzzles?limit=2&offset=1").json()
-    assert [p["slug"] for p in page["items"]] == ["midnight-race", "stolen-locket"]
-    assert page["total"] == 4 and page["limit"] == 2 and page["offset"] == 1
-    assert client.get("/api/arena/puzzles?offset=10").json()["items"] == []
+    assert [p["slug"] for p in page["items"]] == ["garden-party", "missing-trophy"]
+    assert page["total"] == 14 and page["limit"] == 2 and page["offset"] == 1
+    assert client.get("/api/arena/puzzles?offset=20").json()["items"] == []
     for bad in ("limit=0", "limit=51", "offset=-1", "limit=abc"):
         r = client.get(f"/api/arena/puzzles?{bad}")
         assert r.status_code == 422 and r.json()["error"]["code"] == "validation_error"

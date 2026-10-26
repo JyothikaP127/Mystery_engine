@@ -40,6 +40,6 @@ def health(
             environment=settings.app_env,
         ),
         database=database,
-        features=Features(lab=settings.lab_active),
+        features=Features(lab=settings.lab_active, lab_requires_account=settings.lab_active and settings.lab_public),
         checked_at=datetime.now(UTC),
     )

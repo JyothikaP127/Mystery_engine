@@ -91,9 +91,15 @@ export function Layout() {
       </main>
 
       <footer className="border-t border-paper/10">
-        <p className="mx-auto max-w-5xl px-4 py-5 text-xs text-paper-muted sm:px-6">
-          All cases and characters are fictional. Every answer is checked by a solver, not guessed.
-        </p>
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-5 text-xs text-paper-muted sm:px-6">
+          <p>All cases and characters are fictional. Every answer is checked by a solver, not guessed.</p>
+          <Link
+            to="/status"
+            className="font-mono uppercase tracking-wider underline-offset-4 hover:text-brass hover:underline focus-visible:outline-2 focus-visible:outline-brass"
+          >
+            System status
+          </Link>
+        </div>
       </footer>
     </div>
   );

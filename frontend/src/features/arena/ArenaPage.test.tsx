@@ -22,10 +22,13 @@ describe("Arena list", () => {
     await within(region).findByRole("heading", { name: "The Garden Party" });
     const items = within(region).getAllByRole("listitem");
     expect(items).toHaveLength(list.items.length);
-    expect(within(items[0]!).getByRole("heading", { name: "The Garden Party" })).toBeInTheDocument();
-    expect(items[0]).toHaveTextContent("easy");
-    expect(items[0]).toHaveTextContent("Logic grid · 3 x 3 · 4 clues");
-    expect(items[2]).toHaveTextContent("Truth & lies");
+    // In the API's order (easiest first), each with its type, size, and clue count.
+    expect(items.map((i) => within(i).getByRole("heading").textContent)).toEqual(list.items.map((p) => p.title));
+    const garden = items.find((i) => within(i).queryByRole("heading", { name: "The Garden Party" }))!;
+    expect(garden).toHaveTextContent("easy");
+    expect(garden).toHaveTextContent("Logic grid · 3 x 3 · 4 clues");
+    const locket = items.find((i) => within(i).queryByRole("heading", { name: "The Stolen Locket" }))!;
+    expect(locket).toHaveTextContent("Truth & lies");
     expect(screen.getByRole("link", { name: /The Midnight Race/ })).toHaveAttribute("href", "/arena/midnight-race");
   });
 

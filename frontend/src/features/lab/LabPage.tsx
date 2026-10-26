@@ -16,6 +16,7 @@ import {
 } from "../../api/lab";
 import { primaryButton, secondaryButton, smallButton } from "../../components/buttons";
 import { useAuth } from "../auth/AuthProvider";
+import { useFeatures } from "../flags/FeaturesProvider";
 import { forgetKey, loadKeys, rememberKey } from "./labStore";
 import { StatusBadge } from "./StatusBadge";
 
@@ -27,6 +28,7 @@ const field = "rounded-sm border border-paper/20 bg-ink-raised px-2 py-1.5 text-
 export function LabPage() {
   const navigate = useNavigate();
   const auth = useAuth();
+  const { labRequiresAccount } = useFeatures();
   const signedIn = auth.status === "authenticated";
   const [claiming, setClaiming] = useState<string | null>(null);
   const [list, setList] = useState<ListState>({ kind: "loading" });
@@ -261,14 +263,18 @@ export function LabPage() {
           </h2>
           <p className="mt-2 max-w-prose text-sm text-paper-muted">
             These drafts were made without an account. Claim one to move it into your account; its edit key then stops working,
-            so nobody else holding a copy of the key can open it.
+            so nobody else holding a copy of the key can open it.{labRequiresAccount && " On this site a draft must be claimed before you can open it."}
           </p>
           <ul className="mt-3 space-y-2">
             {list.keyed.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-paper/15 p-4">
-                <Link to={`/lab/${d.id}`} className="min-w-0 text-paper hover:text-brass focus-visible:outline-2 focus-visible:outline-brass">
-                  {d.title}
-                </Link>
+                {labRequiresAccount ? (
+                  <span className="min-w-0 text-paper">{d.title}</span>
+                ) : (
+                  <Link to={`/lab/${d.id}`} className="min-w-0 text-paper hover:text-brass focus-visible:outline-2 focus-visible:outline-brass">
+                    {d.title}
+                  </Link>
+                )}
                 <span className="flex items-center gap-3">
                   <StatusBadge status={d.status} />
                   <button type="button" className={smallButton} disabled={claiming !== null} onClick={() => void claim(d.id)}>

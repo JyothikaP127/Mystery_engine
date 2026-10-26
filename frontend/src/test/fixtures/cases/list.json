@@ -1,11 +1,39 @@
 {
   "items": [
     {
+      "slug": "clockmakers-commission",
+      "title": "The Clockmaker's Commission",
+      "summary": "A finished watch movement disappears from a workshop safe while four apprentices sit at their benches.",
+      "setting": "Watchmaker's workshop",
+      "difficulty": "easy",
+      "version": 1,
+      "suspect_count": 4,
+      "evidence_count": 8,
+      "key_evidence_count": 5,
+      "event_count": 4,
+      "question_count": 2,
+      "verified": "UNIQUE"
+    },
+    {
       "slug": "wexcombe-sapphire",
       "title": "The Wexcombe Sapphire",
       "summary": "A sapphire vanishes from a locked case during a dinner party when the lights fail for one minute.",
       "setting": "Country house",
       "difficulty": "easy",
+      "version": 1,
+      "suspect_count": 4,
+      "evidence_count": 8,
+      "key_evidence_count": 6,
+      "event_count": 6,
+      "question_count": 2,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "lake-ondine-lanterns",
+      "title": "Lanterns over Lake Ondine",
+      "summary": "At a lantern festival, the charity box vanishes from the jetty between one launch and the next.",
+      "setting": "Lakeside festival",
+      "difficulty": "medium",
       "version": 1,
       "suspect_count": 4,
       "evidence_count": 8,
@@ -29,6 +57,20 @@
       "verified": "UNIQUE"
     },
     {
+      "slug": "night-train-vellmar",
+      "title": "The Night Train to Vellmar",
+      "summary": "Bearer bonds vanish from a locked mail van on a sleeper train. Four passengers, four compartments, one connecting door.",
+      "setting": "Sleeper train",
+      "difficulty": "medium",
+      "version": 1,
+      "suspect_count": 4,
+      "evidence_count": 8,
+      "key_evidence_count": 6,
+      "event_count": 5,
+      "question_count": 2,
+      "verified": "UNIQUE"
+    },
+    {
       "slug": "halvard-station",
       "title": "Silence at Halvard Station",
       "summary": "At a polar research station, someone cuts the generator's fuel line during a storm. One statement is a lie.",
@@ -41,9 +83,37 @@
       "event_count": 6,
       "question_count": 2,
       "verified": "UNIQUE"
+    },
+    {
+      "slug": "forged-folio",
+      "title": "The Forged Folio",
+      "summary": "A medieval page is swapped for a forgery in a silent reading room. One scholar's statement is false.",
+      "setting": "University library",
+      "difficulty": "hard",
+      "version": 1,
+      "suspect_count": 4,
+      "evidence_count": 7,
+      "key_evidence_count": 5,
+      "event_count": 5,
+      "question_count": 2,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "glasshouse-sabotage",
+      "title": "The Glasshouse Sabotage",
+      "summary": "Someone switches off the orchid house heater on the coldest night of the year. Half of what the gardeners say is false.",
+      "setting": "Botanic garden",
+      "difficulty": "hard",
+      "version": 1,
+      "suspect_count": 4,
+      "evidence_count": 8,
+      "key_evidence_count": 6,
+      "event_count": 4,
+      "question_count": 2,
+      "verified": "UNIQUE"
     }
   ],
-  "total": 3,
+  "total": 8,
   "limit": 50,
   "offset": 0
 }

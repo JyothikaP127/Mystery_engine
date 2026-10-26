@@ -47,7 +47,7 @@ fixed (each with a regression test), and what remains unverified.
 - **The Lab, if enabled publicly** (`LAB_ENABLED=true`):
   - **No moderation.** Published titles and clue text are shown in the Arena as written. There is no review queue, report button, or unpublish action; an operator can only unpublish with SQL. Quotas slow spam but do not stop offensive content.
   - **Many accounts multiply the quotas.** Registration is limited per client address, which can be spoofed behind a proxy (above). The solver-slot cap still bounds CPU use whatever the number of accounts.
-  - **Anonymous drafts** can still be created (to try the Lab, then claim), limited per address and by a shared anonymous total. That total can be used up by one abuser, blocking other anonymous visitors (not accounts) for the hour.
+  - **Signed-in only.** Every Lab endpoint needs a session in production, and edit keys can only claim a legacy draft into an account (`tests/accounts/test_lab_public.py::test_anonymous_visitors_get_401_from_every_lab_endpoint`, `…::test_edit_keys_only_let_an_account_claim_a_legacy_draft`). The remaining exposure is what any account can do within its quotas.
   - **Slug squatting.** A user can take any free slug, including one a future built-in puzzle might want.
   - **Ownership lives in drafts.** Deleting the draft that published a puzzle (or the account) means nobody can update that puzzle through the Lab again; it stays published.
 - **Not verified here:** a real HTTPS deployment, TLS settings, the container build (Docker is not installed on the development machine), GitHub Actions results (the repository is private and there is no API access from this machine), and behaviour under real traffic or load.

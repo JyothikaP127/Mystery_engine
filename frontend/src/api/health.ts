@@ -10,7 +10,7 @@ export interface HealthReport {
     detail: string | null;
   };
   /** Optional features of this deployment. Absent from older servers; read defensively. */
-  features?: { lab?: unknown };
+  features?: { lab?: unknown; lab_requires_account?: unknown };
   checked_at: string;
 }
 

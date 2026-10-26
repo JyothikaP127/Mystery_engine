@@ -9,7 +9,10 @@ Started by Playwright (frontend/playwright.config.ts). It:
 3. runs the production start path (scripts/start.py: migrate, seed, serve)
    in production mode: Secure cookies, strict origins, security headers,
    and the built frontend served from the same origin. The Lab is enabled
-   deliberately (LAB_ENABLED=true) because the journeys cover it.
+   deliberately (LAB_ENABLED=true) because the journeys cover it;
+4. inserts the legacy keyed drafts named in E2E_LEGACY_DRAFTS (made by
+   e2e/global-setup.ts with random keys), because the production Lab no
+   longer lets anyone create keyed drafts, but accounts can still claim old ones.
 
 Never point this at a database you care about; the name check is the guard.
 """
@@ -52,6 +55,7 @@ def main() -> None:
 
     start.migrate()
     reset_test_data(TEST_DATABASE_URL)
+    insert_legacy_drafts(TEST_DATABASE_URL, os.environ.get("E2E_LEGACY_DRAFTS"))
     start.main()
 
 
@@ -66,6 +70,27 @@ def reset_test_data(url: str) -> None:
     with engine.begin() as conn:
         assert conn.execute(text("SELECT current_database()")).scalar_one().endswith("_test")
         conn.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
+    engine.dispose()
+
+
+def insert_legacy_drafts(url: str, spec: str | None) -> None:
+    import json
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.models.lab import LabDraft
+    from app.services import lab
+
+    if not spec:
+        return
+    engine = create_engine(url)
+    with Session(engine) as session:
+        for draft in json.loads(spec).values():
+            content = lab.template()
+            session.add(LabDraft(id=draft["id"], token_hash=lab._hash(draft["token"]), owner_id=None, revision=1,
+                                 title=content.title, origin="blank", content=lab._dump(content)))
+        session.commit()
     engine.dispose()
 
 

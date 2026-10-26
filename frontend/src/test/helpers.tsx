@@ -24,16 +24,17 @@ export function signedIn(user: User = TEST_USER): SessionState {
  * Render the app at `path`. The session defaults to anonymous without a
  * network call; pass `session: signedIn()` for a signed-in user, or
  * `session: "fetch"` to exercise the real GET /api/auth/session check.
- * The Lab defaults to switched on, also without a network call; pass
- * `features: { lab: false }`, or `features: "fetch"` to read GET /api/health.
+ * The Lab defaults to switched on for everyone (as in development), also
+ * without a network call; pass `features: { lab: false }`, `{ lab: true,
+ * labRequiresAccount: true }` (production), or `"fetch"` to read GET /api/health.
  */
 export function renderApp(
   path = "/",
-  options: { session?: SessionState | "fetch"; features?: { lab: boolean } | "fetch" } = {},
+  options: { session?: SessionState | "fetch"; features?: { lab: boolean; labRequiresAccount?: boolean } | "fetch" } = {},
 ) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const session = options.session ?? ANONYMOUS;
-  const features = options.features ?? { lab: true };
+  const features = options.features ?? { lab: true, labRequiresAccount: false };
   return {
     router,
     ...render(

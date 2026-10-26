@@ -19,9 +19,10 @@ describe("Case list", () => {
     const region = screen.getByRole("region", { name: "Available cases" });
     await within(region).findByRole("heading", { name: "The Wexcombe Sapphire" });
     const items = within(region).getAllByRole("listitem");
-    expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent("Country house");
-    expect(items[0]).toHaveTextContent("4 suspects · 8 evidence items (6 key) · 6 timeline events");
+    expect(items).toHaveLength(list.items.length);
+    const wexcombe = items.find((i) => within(i).queryByRole("heading", { name: "The Wexcombe Sapphire" }))!;
+    expect(wexcombe).toHaveTextContent("Country house");
+    expect(wexcombe).toHaveTextContent("4 suspects · 8 evidence items (6 key) · 6 timeline events");
     expect(within(region).getByRole("link", { name: /Silence at Halvard Station/ })).toHaveAttribute("href", "/cases/halvard-station");
   });
 

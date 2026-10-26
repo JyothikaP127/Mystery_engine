@@ -54,6 +54,18 @@ What publishing does (`app/services/publishing.py`):
 | `midnight-race` | `solver.examples.MIDNIGHT_RACE` | ordering | 4 × 2 | UNIQUE (needs case analysis) |
 | `stolen-locket` | `solver.examples.STOLEN_LOCKET` | truth & lies | 3 × 2 | UNIQUE (needs case analysis) |
 | `lighthouse-watch` | new, `app/content/arena_puzzles.py` | ordering | 4 × 3 | UNIQUE, no search needed |
+| `bakery-rush` (easy) | `app/content/arena_puzzles.py` | grid | 3 × 3 | UNIQUE, no search needed |
+| `spice-market` (easy) | 〃 | ordering | 4 × 3 | UNIQUE, no search needed |
+| `missing-trophy` (easy) | 〃 | truth & lies (one true statement) | 3 × 2 | UNIQUE, no search needed |
+| `museum-night-rounds` (medium) | 〃 | ordering | 5 × 3 | UNIQUE, no search needed |
+| `platform-departures` (medium) | 〃 | ordering, with an "either … or" clue | 4 × 3 | UNIQUE (2 search nodes) |
+| `rooftop-observatory` (medium) | 〃 | grid, with an "either … or" clue | 4 × 3 | UNIQUE, no search needed |
+| `tea-room-rumours` (medium) | 〃 | truth & lies (two true statements) | 4 × 2 | UNIQUE (10 search nodes) |
+| `harbour-regatta` (hard) | 〃 | ordering | 5 × 3 | UNIQUE (2 search nodes) |
+| `cartographers-guild` (hard) | 〃 | grid, four categories, "if and only if" | 4 × 4 | UNIQUE (4 search nodes) |
+| `ferrow-isle-ferry` (hard) | 〃 | truth-teller, liar, and trickster | 3 × 3 | UNIQUE (3 search nodes) |
+
+**How the ten newer puzzles were verified.** Each clue set was built from clues that are all true of an intended answer, then checked two ways: the real solver proves exactly one solution, equal to that answer, and the independent brute-force reference (`tests/solver/reference.py`, which shares no code with the solver) finds the same single solution. Clues that were not needed were removed, so removing any remaining clue makes the puzzle ambiguous. `tests/arena/test_new_content.py` repeats all of this, with the expected answers written out, and pins the content hashes of the four older puzzles so they cannot change by accident (that would publish new versions).
 
 ### Adding a verified puzzle
 

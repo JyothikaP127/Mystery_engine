@@ -12,6 +12,7 @@ import { LabGate } from "../features/lab/LabGate";
 import { LabPage } from "../features/lab/LabPage";
 import { HomePage } from "../pages/HomePage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { StatusPage } from "../pages/StatusPage";
 import { Layout } from "./Layout";
 
 export const routes: RouteObject[] = [
@@ -29,6 +30,7 @@ export const routes: RouteObject[] = [
       { path: "register", element: <RegisterPage /> },
       { path: "account", element: <AccountPage /> },
       { path: "account/settings", element: <SettingsPage /> },
+      { path: "status", element: <StatusPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

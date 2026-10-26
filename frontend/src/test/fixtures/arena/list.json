@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "slug": "bakery-rush",
+      "title": "The Bakery Rush",
+      "summary": "Three bakers, three pastries, three ovens, and a queue out of the door.",
+      "difficulty": "easy",
+      "puzzle_type": "grid",
+      "version": 1,
+      "size_label": "3 x 3",
+      "clue_count": 4,
+      "verified": "UNIQUE"
+    },
+    {
       "slug": "garden-party",
       "title": "The Garden Party",
       "summary": "Three guests, three pets, three drinks. Who brought what?",
@@ -8,6 +19,61 @@
       "puzzle_type": "grid",
       "version": 1,
       "size_label": "3 x 3",
+      "clue_count": 4,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "missing-trophy",
+      "title": "The Missing Trophy",
+      "summary": "The cup is gone from the clubhouse. Only one of the three players is telling the truth.",
+      "difficulty": "easy",
+      "puzzle_type": "truth",
+      "version": 1,
+      "size_label": "3 x 2",
+      "clue_count": 3,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "spice-market",
+      "title": "The Spice Market",
+      "summary": "Four merchants in a row of stalls. Who sells which spice, and where?",
+      "difficulty": "easy",
+      "puzzle_type": "ordering",
+      "version": 1,
+      "size_label": "4 x 3",
+      "clue_count": 7,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "museum-night-rounds",
+      "title": "Night Rounds at the Museum",
+      "summary": "Five guards, five hourly rounds, five wings. Rebuild the night's patrol log.",
+      "difficulty": "medium",
+      "puzzle_type": "ordering",
+      "version": 1,
+      "size_label": "5 x 3",
+      "clue_count": 8,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "platform-departures",
+      "title": "Platform Departures",
+      "summary": "Four early trains, four destinations, and a departure board that has seen better days.",
+      "difficulty": "medium",
+      "puzzle_type": "ordering",
+      "version": 1,
+      "size_label": "4 x 3",
+      "clue_count": 8,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "tea-room-rumours",
+      "title": "Rumours in the Tea Room",
+      "summary": "Four guests, four cakes, and a table where half of what is said is false.",
+      "difficulty": "medium",
+      "puzzle_type": "truth",
+      "version": 1,
+      "size_label": "4 x 2",
       "clue_count": 4,
       "verified": "UNIQUE"
     },
@@ -23,6 +89,17 @@
       "verified": "UNIQUE"
     },
     {
+      "slug": "rooftop-observatory",
+      "title": "The Rooftop Observatory",
+      "summary": "Four astronomers, four instruments, four targets, one clear night.",
+      "difficulty": "medium",
+      "puzzle_type": "grid",
+      "version": 1,
+      "size_label": "4 x 3",
+      "clue_count": 7,
+      "verified": "UNIQUE"
+    },
+    {
       "slug": "stolen-locket",
       "title": "The Stolen Locket",
       "summary": "A thief, a lookout, and a bystander. Only one of them is telling the truth.",
@@ -31,6 +108,39 @@
       "version": 1,
       "size_label": "3 x 2",
       "clue_count": 2,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "cartographers-guild",
+      "title": "The Cartographers' Guild",
+      "summary": "Four mapmakers, four regions, four instruments, four inks.",
+      "difficulty": "hard",
+      "puzzle_type": "grid",
+      "version": 1,
+      "size_label": "4 x 4",
+      "clue_count": 10,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "ferrow-isle-ferry",
+      "title": "The Ferrow Isle Ferry",
+      "summary": "Three islanders: one always tells the truth, one always lies, and one says whatever suits them.",
+      "difficulty": "hard",
+      "puzzle_type": "truth",
+      "version": 1,
+      "size_label": "3 x 3",
+      "clue_count": 5,
+      "verified": "UNIQUE"
+    },
+    {
+      "slug": "harbour-regatta",
+      "title": "The Harbour Regatta",
+      "summary": "Five boats, five sails, one finishing line, and no photo finish.",
+      "difficulty": "hard",
+      "puzzle_type": "ordering",
+      "version": 1,
+      "size_label": "5 x 3",
+      "clue_count": 6,
       "verified": "UNIQUE"
     },
     {
@@ -45,7 +155,7 @@
       "verified": "UNIQUE"
     }
   ],
-  "total": 4,
+  "total": 14,
   "limit": 50,
   "offset": 0
 }

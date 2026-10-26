@@ -212,30 +212,39 @@ test.describe("5. Privacy between accounts", () => {
   });
 });
 
-test.describe("6. Claiming an edit-key draft", () => {
-  test("an anonymous draft moves into the account and its key stops working", async ({ page, browser }) => {
-    await page.goto("/lab");
-    await page.getByRole("button", { name: "New blank puzzle" }).click();
-    await expect(page).toHaveURL(/\/lab\/[0-9a-f-]{36}$/);
-    const draftId = page.url().split("/").at(-1)!;
-    const key = await page.evaluate((id) => {
-      const keys = JSON.parse(localStorage.getItem("mystery-engine:lab:drafts") ?? "[]") as { id: string; token: string }[];
-      return keys.find((k) => k.id === id)!.token;
-    }, draftId);
+test.describe("6. Signed-in authors only; claiming a legacy edit-key draft", () => {
+  test("anonymous visitors cannot use the Lab; a legacy draft moves into the account and its key stops working", async ({
+    page,
+    browser,
+  }, testInfo) => {
+    const legacy = (JSON.parse(process.env.E2E_LEGACY_DRAFTS!) as Record<string, { id: string; token: string }>)[
+      testInfo.project.name
+    ]!;
+    const key = { "X-Lab-Token": legacy.token };
 
+    // Anonymous: the page asks for an account, and the API refuses every Lab call.
+    await page.goto("/lab");
+    await expect(page.getByRole("heading", { name: "Sign in to use the Mystery Lab" })).toBeVisible();
+    expect((await api(page, "POST", "/api/lab/drafts", {})).status).toBe(401);
+    expect((await api(page, "GET", `/api/lab/drafts/${legacy.id}`, undefined, key)).status).toBe(401);
+
+    // This browser still holds the key of a draft made before accounts existed.
+    await page.evaluate((k) => localStorage.setItem("mystery-engine:lab:drafts", JSON.stringify([k])), legacy);
     await register(page, "claimer");
+    expect((await api(page, "GET", `/api/lab/drafts/${legacy.id}`, undefined, key)).status).toBe(404); // a key opens nothing
     await page.goto("/lab");
     const held = page.getByRole("region", { name: "Drafts in this browser (edit keys)" });
     await held.getByRole("button", { name: "Claim to my account" }).click();
     await expect(page.getByRole("region", { name: "Your drafts" })).toContainText("Untitled puzzle");
     await expect(held).toBeHidden();
-    expect((await api(page, "GET", `/api/lab/drafts/${draftId}`)).body.access).toBe("account");
+    expect((await api(page, "GET", `/api/lab/drafts/${legacy.id}`)).body.access).toBe("account");
 
     const holder = await newDevice(browser); // someone else with a copy of the key
     await holder.page.goto("/");
-    expect((await api(holder.page, "GET", `/api/lab/drafts/${draftId}`, undefined, { "X-Lab-Token": key })).status).toBe(404);
+    expect((await api(holder.page, "GET", `/api/lab/drafts/${legacy.id}`, undefined, key)).status).toBe(401);
     await register(holder.page, "taker");
-    const takeover = await api(holder.page, "POST", `/api/lab/drafts/${draftId}/claim`, undefined, { "X-Lab-Token": key });
+    expect((await api(holder.page, "GET", `/api/lab/drafts/${legacy.id}`, undefined, key)).status).toBe(404);
+    const takeover = await api(holder.page, "POST", `/api/lab/drafts/${legacy.id}/claim`, undefined, key);
     expect(takeover.status).toBe(404);
     await holder.context.close();
   });

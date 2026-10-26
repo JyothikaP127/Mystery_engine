@@ -22,25 +22,31 @@ Since Phase 6 there are two kinds of drafts (details in [`accounts.md`](accounts
   - The claim is atomic.
   - It erases the key hash, so the key never opens the draft again.
   - A draft that already has an owner cannot be claimed.
-- **Publishing.** In development and test, anonymous visitors can still create keyed drafts and publish puzzles, and any Arena puzzle can be opened and republished (trusted, local use). Production uses the [public rules](#public-lab-in-production) instead.
+- **Publishing.** In development and test, anonymous visitors can still create keyed drafts and publish puzzles, and any Arena puzzle can be opened and republished (trusted, local use). Production uses the [signed-in rules](#public-lab-in-production) instead.
   - It's controlled by `LAB_ENABLED`. When unset, the Lab is on in development and test and **off in production**; set `LAB_ENABLED=true` or `false` to decide explicitly.
   - When off, every `/api/lab` route returns 404.
-  - `GET /api/health` reports the setting as `features.lab`. The frontend reads it once on start: when it is not `true` (off, missing, or the check failed), the Lab is hidden from the navigation, home page, and account page, and `/lab` and `/lab/:id` show "The Mystery Lab isn't available on this site" without sending any Lab request.
+  - `GET /api/health` reports `features.lab` and `features.lab_requires_account`. The frontend reads them once on start:
+    - when `lab` is not `true` (off, missing, or the check failed), the Lab is hidden from the navigation, home page, and account page, and `/lab` and `/lab/:id` show "The Mystery Lab isn't available on this site";
+    - when it is on and `lab_requires_account` is anything but `false`, signed-out visitors see "Sign in to use the Mystery Lab" with sign-in and registration links.
+
+    Either way, no Lab request is sent until the visitor may use it. The server enforces the same rules on every request.
 
 ### Public Lab in production
 
-When `APP_ENV=production` and `LAB_ENABLED=true` (`Settings.lab_public`):
+When `APP_ENV=production` and `LAB_ENABLED=true` (`Settings.lab_public`), the Lab is for **signed-in authors only**:
 
-- **Publishing needs an account** (401 otherwise). Anonymous visitors can still try the Lab with keyed drafts, then sign in and claim them.
+- **Every Lab endpoint needs a valid session** (401 `not_authenticated` otherwise): listing, creating, generating, opening, saving, deleting, validating, previewing, publishing, the editable-puzzle list, key lookup, and claiming. There is no anonymous way to create or publish anything.
+- **Edit keys only claim.** A keyed draft left over from Phase 5 (or made on a development server) can be claimed into the signed-in account with its key (`POST /drafts/{id}/claim`, plus the CSRF token). Until then its key opens nothing, not even for a signed-in user, and once claimed the key stops working entirely. The Lab page lists such keys for claiming only.
+- **Ownership** is unchanged: every draft operation checks that the session's account owns the draft, and anything else looks like an unknown draft (404).
 - **Only your own puzzles** can be opened with "Edit a published puzzle" or given a new version: those published from one of your account's drafts. Copying anyone else's puzzle returns 404, as for an unknown slug; it would reveal the formal constraints and, through validation, the solution. Reusing someone else's slug is a publish blocker. `GET /api/lab/editable-puzzles` lists the puzzles you may open.
-- **Quotas** (`app/services/lab_limits.py`), per account, or per client address plus a shared total for anonymous visitors. Exceeding one returns 429 `lab_limit_reached` with `Retry-After`:
+- **Quotas** per account (`app/services/lab_limits.py`). Exceeding one returns 429 `lab_limit_reached` with `Retry-After`:
 
-  | Action | Account | Client address | All anonymous | Window |
-  |---|---|---|---|---|
-  | New drafts (blank, copied, generated) | 60 | 20 | 300 | 1 hour |
-  | Validations and publish attempts | 120 | 40 | 600 | 1 hour |
-  | Generations | 10 | 5 | 50 | 1 hour |
-  | Successful publications | 10 | – | – | 1 day |
+  | Action | Per account | Window |
+  |---|---|---|
+  | New drafts (blank, copied, generated) | 60 | 1 hour |
+  | Validations and publish attempts | 120 | 1 hour |
+  | Generations | 10 | 1 hour |
+  | Successful publications | 10 | 1 day |
 
 - **At most 100 drafts per account** (422 `draft_limit_reached`, also on claim). Deleting drafts frees space.
 - **In every environment**, at most 2 solver runs (validate, publish, generate) at once per process; another request gets 503 `lab_busy` with `Retry-After: 5` instead of waiting.

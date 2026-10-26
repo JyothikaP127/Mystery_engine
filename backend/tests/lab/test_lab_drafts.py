@@ -23,7 +23,9 @@ def test_lab_is_off_in_production_unless_enabled(db_url):
     on = create_app(make_settings(database_url=db_url, app_env="production", cors_origins="https://x.test",
                                   lab_enabled=True))
     with TestClient(on) as c:
-        assert c.post("/api/lab/drafts", json={}).status_code == 201
+        # On, but for signed-in accounts only (tests/accounts/test_lab_public.py covers the signed-in side).
+        r = c.post("/api/lab/drafts", json={})
+        assert r.status_code == 401 and r.json()["error"]["code"] == "not_authenticated"
 
 
 def test_create_from_template_and_open_with_the_edit_key(client):

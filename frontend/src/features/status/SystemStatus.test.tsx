@@ -13,7 +13,7 @@ describe("System status", () => {
     let resolve!: (r: Response) => void;
     mockFetch(new Promise<Response>((r) => (resolve = r)));
 
-    renderApp();
+    renderApp("/status");
 
     const section = statusSection();
     expect(section).toHaveAttribute("aria-busy", "true");
@@ -28,7 +28,7 @@ describe("System status", () => {
   it("calls the real health endpoint and shows a healthy report", async () => {
     const fetchMock = mockFetch(jsonResponse(healthReport()));
 
-    renderApp();
+    renderApp("/status");
 
     const section = statusSection();
     expect(await within(section).findByText("All systems operational")).toBeInTheDocument();
@@ -57,7 +57,7 @@ describe("System status", () => {
       ),
     );
 
-    renderApp();
+    renderApp("/status");
 
     const section = statusSection();
     expect(await within(section).findByText("Database unavailable")).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe("System status", () => {
       ),
     );
 
-    renderApp();
+    renderApp("/status");
 
     expect(await screen.findByText("Not applied")).toBeInTheDocument();
   });
@@ -88,7 +88,7 @@ describe("System status", () => {
   it("shows an error when the backend is unreachable", async () => {
     mockFetch(new TypeError("Failed to fetch"));
 
-    renderApp();
+    renderApp("/status");
 
     const section = statusSection();
     expect(await within(section).findByText("API unreachable")).toBeInTheDocument();
@@ -99,7 +99,7 @@ describe("System status", () => {
   it("treats an unexpected response (e.g. a proxy error page) as unreachable", async () => {
     mockFetch(new Response("<html>Bad gateway</html>", { status: 502 }));
 
-    renderApp();
+    renderApp("/status");
 
     expect(await screen.findByText("API unreachable")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("HTTP 502");
@@ -108,7 +108,7 @@ describe("System status", () => {
   it("does not trust a 200 response that is not a health report", async () => {
     mockFetch(jsonResponse({ hello: "world" }));
 
-    renderApp();
+    renderApp("/status");
 
     expect(await screen.findByText("API unreachable")).toBeInTheDocument();
   });
@@ -117,7 +117,7 @@ describe("System status", () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch(new TypeError("Failed to fetch"), jsonResponse(healthReport()));
 
-    renderApp();
+    renderApp("/status");
 
     const section = statusSection();
     expect(await within(section).findByText("API unreachable")).toBeInTheDocument();

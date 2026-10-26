@@ -1,11 +1,26 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { RequireSignIn } from "../account/RequireSignIn";
 import { useFeatures } from "../flags/FeaturesProvider";
 
-/** Renders the Lab only when the server has it switched on; no Lab request is sent otherwise. */
+/**
+ * Renders the Lab only when the server has it switched on, and (where the
+ * server requires it) only for a signed-in account. No Lab request is sent
+ * otherwise. The server enforces both rules on every request.
+ */
 export function LabGate({ children }: { children: ReactNode }) {
-  const { lab } = useFeatures();
+  const { lab, labRequiresAccount } = useFeatures();
+  if (lab === "on" && labRequiresAccount) {
+    return (
+      <RequireSignIn
+        title="Sign in to use the Mystery Lab"
+        reason="The Mystery Lab is open to signed-in authors. Your drafts and published puzzles belong to your account."
+      >
+        {children}
+      </RequireSignIn>
+    );
+  }
   if (lab === "on") return children;
   if (lab === "loading") {
     return (

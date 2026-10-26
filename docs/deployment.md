@@ -50,7 +50,7 @@ Set these on the host. **Never** commit values; `.env` files are excluded from G
 | `FRONTEND_DIST` | set by the image | `/app/frontend-dist`. |
 | `PORT` | host-provided | Default 8000. |
 | `FORWARDED_ALLOW_IPS` | recommended | Addresses of the reverse proxy whose `X-Forwarded-For`/`-Proto` are trusted. Default `127.0.0.1`. See [Proxy caveat](#proxy-caveat). |
-| `LAB_ENABLED` | optional | Leave unset or `false`. Set `true` only to make the Mystery Lab public deliberately. In production it then runs under the [public rules](mystery-lab.md#public-lab-in-production): only accounts publish, only their own puzzles, with quotas. There is still no moderation (see [`security.md`](security.md#remaining-risks-and-unverified-areas)). |
+| `LAB_ENABLED` | optional | Leave unset or `false` (the Lab is then off and hidden). Set `true` to open the Mystery Lab to **signed-in accounts**: in production it runs under the [signed-in rules](mystery-lab.md#public-lab-in-production) (session required for every Lab call, only your own puzzles, quotas). `GET /api/health` reports it as `features.lab` and `features.lab_requires_account`; the frontend follows those at run time, so no rebuild is needed. There is still no moderation (see [`security.md`](security.md#remaining-risks-and-unverified-areas)). |
 | `WEB_CONCURRENCY` | optional | uvicorn worker processes (default 1). Rate limits and sessions are in PostgreSQL, so several workers are safe. |
 | `SESSION_TTL_HOURS`, `SESSION_COOKIE_SAMESITE` | optional | Defaults 336 and `lax`. `SESSION_COOKIE_SECURE=false` is refused in production. |
 | `AUTH_*` | optional | Rate limits; see [`accounts.md`](accounts.md#configuration). |

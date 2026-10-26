@@ -1,6 +1,7 @@
-"""Mystery Lab in production with LAB_ENABLED=true (public use).
+"""Mystery Lab in production with LAB_ENABLED=true (signed-in authors only).
 
-Publishing needs an account; only the account that published a puzzle can
+Every Lab endpoint needs a signed-in session; edit keys only let an account
+claim a legacy keyed draft; only the account that published a puzzle can
 copy it into a draft or publish a new version of it; quotas and the solver
 slot cap limit abuse. Development and test keep the trusted rules (the other
 Lab tests).
@@ -10,12 +11,14 @@ import threading
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.main import create_app
+from app.models.lab import LabDraft
 from app.models.puzzle import Puzzle
-from app.services import lab_limits
+from app.schemas.lab import LabDraftContent
+from app.services import lab, lab_limits
 from tests.accounts.conftest import RELAXED, register
 from tests.conftest import make_settings
 from tests.lab.conftest import lab_content
@@ -67,33 +70,88 @@ def _published_by(acct, slug):
     return draft
 
 
+def _legacy_keyed_draft(engine, slug):
+    """A keyed draft as Phase 5 (or a development server) left it: no owner, an edit key."""
+    with Session(engine) as s:
+        draft, token = lab.create_draft(s, LabDraftContent.model_validate(lab_content(GARDEN_PARTY, slug=slug)))
+        return draft.id, token
+
+
 def _live_version(engine, slug):
     with Session(engine) as s:
         return s.scalar(select(Puzzle.published_version).where(Puzzle.slug == slug))
 
 
-# ------------------------------------------------------------- publishing
+def _draft_count(engine):
+    with Session(engine) as s:
+        return s.scalar(select(func.count()).select_from(LabDraft))
 
 
-def test_health_reports_the_lab_on(browser):
-    assert browser().get("/api/health").json()["features"] == {"lab": True}
+# ------------------------------------------------------- signed-in only
 
 
-def test_anonymous_visitors_cannot_publish_but_can_claim_then_publish(browser):
+def test_health_reports_the_lab_on_for_accounts_only(browser):
+    assert browser().get("/api/health").json()["features"] == {"lab": True, "lab_requires_account": True}
+
+
+def test_anonymous_visitors_get_401_from_every_lab_endpoint(browser, engine):
+    owner = register(browser())
+    owned = _create(owner.client, owner.h).json()["draft"]
+    legacy_id, key = _legacy_keyed_draft(engine, "anon-legacy")
+    before = _draft_count(engine)
     anon = browser()
-    r = _create(anon, content=lab_content(GARDEN_PARTY, slug="anon-then-claimed"))
-    assert r.status_code == 201
-    draft, key = r.json()["draft"], {"X-Lab-Token": r.json()["token"]}
-    assert anon.post(f"/api/lab/drafts/{draft['id']}/validate", headers=key).status_code == 200
-    refused = _publish(anon, draft, key)
-    assert refused.status_code == 401 and refused.json()["error"]["code"] == "not_authenticated"
-    assert anon.get("/api/arena/puzzles/anon-then-claimed").status_code == 404  # nothing was published
+    for draft_id, headers in ((owned["id"], {}), (legacy_id, {"X-Lab-Token": key})):
+        path = f"/api/lab/drafts/{draft_id}"
+        for method, url, body in (
+            ("get", "/api/lab/drafts", None), ("post", "/api/lab/drafts", {}),
+            ("post", "/api/lab/generate", {"seed": 1}), ("get", "/api/lab/editable-puzzles", None),
+            ("post", "/api/lab/drafts/lookup", {"drafts": [{"id": legacy_id, "token": key}]}),
+            ("post", "/api/lab/drafts/from-puzzle/garden-party", None),
+            ("get", path, None), ("put", path, {"revision": 1, "content": owned["content"]}),
+            ("delete", path, None), ("post", f"{path}/validate", None), ("get", f"{path}/preview", None),
+            ("post", f"{path}/publish", {"revision": 1}), ("post", f"{path}/claim", None),
+        ):
+            r = anon.request(method, url, json=body, headers=headers)
+            assert r.status_code == 401, (method, url, r.status_code)
+            assert r.json()["error"]["code"] == "not_authenticated"
+            assert "content" not in r.text and "token" not in r.json()
+    assert _draft_count(engine) == before  # nothing was created or deleted
+    assert owner.client.get(f"/api/lab/drafts/{owned['id']}").status_code == 200
 
-    acct = register(anon)
-    claimed = anon.post(f"/api/lab/drafts/{draft['id']}/claim", headers={**acct.h, **key})
-    assert claimed.status_code == 200
-    assert _publish(anon, claimed.json(), acct.h).status_code == 200
-    assert anon.get("/api/arena/puzzles/anon-then-claimed").status_code == 200
+
+def test_edit_keys_only_let_an_account_claim_a_legacy_draft(browser, engine):
+    draft_id, token = _legacy_keyed_draft(engine, "legacy-claimed")
+    key = {"X-Lab-Token": token}
+    path = f"/api/lab/drafts/{draft_id}"
+    alice = register(browser())
+    # Signed in with the key: it opens nothing (the key is ignored in production).
+    assert alice.client.get(path, headers=key).status_code == 404
+    assert alice.client.post(f"{path}/validate", headers={**alice.h, **key}).status_code == 404
+    assert alice.client.post(f"{path}/publish", json={"revision": 1}, headers={**alice.h, **key}).status_code == 404
+    # The key holder can see that the draft exists and claim it.
+    held = alice.client.post("/api/lab/drafts/lookup", json={"drafts": [{"id": draft_id, "token": token}]},
+                             headers=alice.h).json()["items"]
+    assert [d["id"] for d in held] == [draft_id]
+    assert alice.client.post(f"{path}/claim", headers={**alice.h, **key}).status_code == 200
+    draft = alice.client.get(path).json()
+    assert draft["access"] == "account"
+    assert _publish(alice.client, draft, alice.h).status_code == 200
+    # Afterwards the copied key is useless to everyone else.
+    bob = register(browser())
+    assert bob.client.post(f"{path}/claim", headers={**bob.h, **key}).status_code == 404
+    assert bob.client.get(path, headers=key).status_code == 404
+
+
+def test_claiming_still_needs_the_csrf_token(browser, engine):
+    draft_id, token = _legacy_keyed_draft(engine, "legacy-csrf")
+    acct = register(browser())
+    r = acct.client.post(f"/api/lab/drafts/{draft_id}/claim", headers={"X-Lab-Token": token})
+    assert r.status_code == 403
+    with Session(engine) as s:
+        assert s.scalar(select(LabDraft.owner_id).where(LabDraft.id == draft_id)) is None
+
+
+# ------------------------------------------------------------- publishing
 
 
 def test_nobody_can_publish_over_a_built_in_puzzle(browser, engine):
@@ -113,13 +171,11 @@ def test_nobody_can_publish_over_a_built_in_puzzle(browser, engine):
 
 
 def test_only_the_publishing_account_can_copy_or_update_its_puzzle(browser, engine):
-    alice, bob, anon = register(browser()), register(browser()), browser()
+    alice, bob = register(browser()), register(browser())
     _published_by(alice, "alice-original")
 
-    # Bob and anonymous visitors cannot copy it (no formal clues, no solution) or overwrite it.
-    for client, headers in ((bob.client, bob.h), (anon, {})):
-        r = client.post("/api/lab/drafts/from-puzzle/alice-original", headers=headers)
-        assert r.status_code == 404
+    # Bob cannot copy it (no formal clues, no solution) or overwrite it.
+    assert bob.client.post("/api/lab/drafts/from-puzzle/alice-original", headers=bob.h).status_code == 404
     stolen = _create(bob.client, bob.h, lab_content(GARDEN_PARTY, slug="alice-original")).json()["draft"]
     assert _publish(bob.client, stolen, bob.h).status_code == 422
     assert _live_version(engine, "alice-original") == 1
@@ -127,7 +183,6 @@ def test_only_the_publishing_account_can_copy_or_update_its_puzzle(browser, engi
     # The editable list shows each account only its own puzzles.
     assert [p["slug"] for p in alice.client.get("/api/lab/editable-puzzles").json()["items"]] == ["alice-original"]
     assert bob.client.get("/api/lab/editable-puzzles").json()["items"] == []
-    assert anon.get("/api/lab/editable-puzzles").json()["items"] == []
 
     # Alice can open her puzzle again and publish a new version.
     copy = alice.client.post("/api/lab/drafts/from-puzzle/alice-original", headers=alice.h)
@@ -142,6 +197,17 @@ def test_only_the_publishing_account_can_copy_or_update_its_puzzle(browser, engi
     assert _live_version(engine, "alice-original") == 2
 
 
+def test_only_proven_unique_drafts_are_published(browser, engine):
+    acct = register(browser())
+    for content, slug in ((None, None), (lab_content({**GARDEN_PARTY, "constraints": GARDEN_PARTY["constraints"][:1]},
+                                                     slug="ambiguous-public"), "ambiguous-public")):
+        draft = _create(acct.client, acct.h, content).json()["draft"]
+        r = _publish(acct.client, draft, acct.h)
+        assert r.status_code == 422 and r.json()["error"]["code"] == "publish_refused"
+        if slug:
+            assert _live_version(engine, slug) is None  # nothing partial was left behind
+
+
 def test_validation_reports_and_solutions_stay_with_the_author(browser):
     alice, bob = register(browser()), register(browser())
     draft = _create(alice.client, alice.h, lab_content(GARDEN_PARTY, slug="private-solution")).json()["draft"]
@@ -150,16 +216,20 @@ def test_validation_reports_and_solutions_stay_with_the_author(browser):
     path = f"/api/lab/drafts/{draft['id']}"
     assert bob.client.post(f"{path}/validate", headers=bob.h).status_code == 404
     assert bob.client.get(path).status_code == 404
+    assert bob.client.put(path, json={"revision": 1, "content": draft["content"]}, headers=bob.h).status_code == 404
+    assert bob.client.post(f"{path}/publish", json={"revision": 1}, headers=bob.h).status_code == 404
+    assert bob.client.post(f"{path}/claim", headers=bob.h).status_code == 404
     _publish(alice.client, draft, alice.h)
     public = browser().get("/api/arena/puzzles/private-solution")
-    assert public.status_code == 200 and "solution" not in public.json()
+    assert public.status_code == 200
+    assert "solution" not in public.json() and "constraints" not in public.text and draft["id"] not in public.text
 
 
 # ----------------------------------------------------------------- quotas
 
 
 def test_draft_creation_is_limited_per_account(browser, monkeypatch):
-    monkeypatch.setitem(lab_limits.QUOTAS, "create", lab_limits.Quota(2, 2, 100, lab_limits.HOUR))
+    monkeypatch.setitem(lab_limits.QUOTAS, "create", lab_limits.Quota(2, lab_limits.HOUR))
     acct = register(browser())
     assert [_create(acct.client, acct.h).status_code for _ in range(2)] == [201, 201]
     r = _create(acct.client, acct.h)
@@ -169,17 +239,8 @@ def test_draft_creation_is_limited_per_account(browser, monkeypatch):
     assert _create(other.client, other.h).status_code == 201  # per account, not global
 
 
-def test_anonymous_creation_is_limited_per_client_and_overall(browser, monkeypatch):
-    monkeypatch.setitem(lab_limits.QUOTAS, "create", lab_limits.Quota(100, 2, 3, lab_limits.HOUR))
-    anon = browser()
-    assert [_create(anon).status_code for _ in range(3)] == [201, 201, 429]
-    with TestClient(anon.app, base_url=ORIGIN, client=("203.0.113.9", 50000)) as elsewhere:
-        assert _create(elsewhere).status_code == 201  # another address has its own bucket...
-        assert _create(elsewhere).status_code == 429  # ...but all anonymous visitors share a total
-
-
 def test_parallel_requests_cannot_exceed_a_quota(browser, monkeypatch):
-    monkeypatch.setitem(lab_limits.QUOTAS, "create", lab_limits.Quota(3, 3, 100, lab_limits.HOUR))
+    monkeypatch.setitem(lab_limits.QUOTAS, "create", lab_limits.Quota(3, lab_limits.HOUR))
     acct = register(browser())
     devices = [acct.sign_in_again(browser()) for _ in range(8)]
     barrier, codes = threading.Barrier(len(devices)), []
@@ -197,7 +258,7 @@ def test_parallel_requests_cannot_exceed_a_quota(browser, monkeypatch):
 
 
 def test_generation_is_limited(browser, monkeypatch):
-    monkeypatch.setitem(lab_limits.QUOTAS, "generate", lab_limits.Quota(1, 1, 10, lab_limits.HOUR))
+    monkeypatch.setitem(lab_limits.QUOTAS, "generate", lab_limits.Quota(1, lab_limits.HOUR))
     acct = register(browser())
     body = {"size": 3, "categories": 2, "seed": 4}
     assert acct.client.post("/api/lab/generate", json=body, headers=acct.h).status_code == 201
@@ -205,7 +266,7 @@ def test_generation_is_limited(browser, monkeypatch):
 
 
 def test_validation_is_limited(browser, monkeypatch):
-    monkeypatch.setitem(lab_limits.QUOTAS, "solve", lab_limits.Quota(2, 2, 10, lab_limits.HOUR))
+    monkeypatch.setitem(lab_limits.QUOTAS, "solve", lab_limits.Quota(2, lab_limits.HOUR))
     acct = register(browser())
     draft = _create(acct.client, acct.h).json()["draft"]
     path = f"/api/lab/drafts/{draft['id']}/validate"
@@ -213,7 +274,7 @@ def test_validation_is_limited(browser, monkeypatch):
 
 
 def test_only_successful_publications_count_toward_the_daily_limit(browser, monkeypatch):
-    monkeypatch.setitem(lab_limits.QUOTAS, "publish", lab_limits.Quota(1, 0, 0, lab_limits.HOUR))
+    monkeypatch.setitem(lab_limits.QUOTAS, "publish", lab_limits.Quota(1, lab_limits.HOUR))
     acct = register(browser())
     blank = _create(acct.client, acct.h).json()["draft"]
     assert _publish(acct.client, blank, acct.h).status_code == 422  # refused: not counted
@@ -224,17 +285,15 @@ def test_only_successful_publications_count_toward_the_daily_limit(browser, monk
     assert browser().get("/api/arena/puzzles/daily-limit-two").status_code == 404
 
 
-def test_an_account_can_keep_only_so_many_drafts(browser, monkeypatch):
+def test_an_account_can_keep_only_so_many_drafts(browser, engine, monkeypatch):
     monkeypatch.setattr(lab_limits, "MAX_DRAFTS_PER_ACCOUNT", 2)
-    anon = browser()
-    keyed = _create(anon).json()
-    acct = register(anon)
+    keyed_id, token = _legacy_keyed_draft(engine, "legacy-over-cap")
+    acct = register(browser())
     assert [_create(acct.client, acct.h).status_code for _ in range(2)] == [201, 201]
     r = _create(acct.client, acct.h)
     assert r.status_code == 422 and r.json()["error"]["code"] == "draft_limit_reached"
     assert acct.client.post("/api/lab/generate", json={"seed": 1}, headers=acct.h).status_code == 422
-    claim = acct.client.post(f"/api/lab/drafts/{keyed['draft']['id']}/claim",
-                             headers={**acct.h, "X-Lab-Token": keyed["token"]})
+    claim = acct.client.post(f"/api/lab/drafts/{keyed_id}/claim", headers={**acct.h, "X-Lab-Token": token})
     assert claim.status_code == 422
     # Deleting a draft frees a place.
     first = acct.client.get("/api/lab/drafts").json()["items"][0]["id"]
@@ -248,6 +307,14 @@ def test_csrf_and_origin_checks_still_guard_signed_in_lab_writes(browser):
     foreign = acct.client.post("/api/lab/drafts", json={}, headers={**acct.h, "Origin": "https://evil.example"})
     assert foreign.status_code == 403 and foreign.json()["error"]["code"] == "origin_not_allowed"
     assert acct.client.get("/api/lab/drafts").json()["items"] == []
+
+
+def test_public_game_endpoints_stay_read_only(browser):
+    anon = browser()
+    for method, url in (("post", "/api/arena/puzzles"), ("put", "/api/arena/puzzles/garden-party"),
+                        ("delete", "/api/arena/puzzles/garden-party"), ("post", "/api/cases"),
+                        ("delete", "/api/cases/wexcombe-sapphire")):
+        assert anon.request(method, url, json={}).status_code in (404, 405), (method, url)
 
 
 # ------------------------------------------------------------ solver slots

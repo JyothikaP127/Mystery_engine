@@ -8,7 +8,15 @@ import { useAuth } from "../auth/AuthProvider";
  * Renders private pages only for a signed-in user. This is a convenience for
  * the interface; the server enforces access on every request.
  */
-export function RequireSignIn({ children }: { children: ReactNode }) {
+export function RequireSignIn({
+  children,
+  title = "Sign in to see your account",
+  reason = "Your saved progress and settings are available after you sign in.",
+}: {
+  children: ReactNode;
+  title?: string;
+  reason?: string;
+}) {
   const { status, expired, checkFailed, refresh } = useAuth();
   const location = useLocation();
   if (status === "loading") {
@@ -22,11 +30,11 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
     const next = encodeURIComponent(location.pathname);
     return (
       <div className="mx-auto max-w-md px-4 py-10 sm:px-6">
-        <h1 className="font-display text-3xl text-paper">Sign in to see your account</h1>
+        <h1 className="font-display text-3xl text-paper">{title}</h1>
         <p className="mt-3 text-paper-muted">
           {expired ? "Your session ended. " : ""}
           {checkFailed ? "The server could not be reached to check your session. " : ""}
-          Your saved progress and settings are available after you sign in.
+          {reason}
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link to={`/signin?next=${next}`} className={secondaryButton}>

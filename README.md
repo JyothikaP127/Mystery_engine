@@ -8,11 +8,17 @@ It will have three connected experiences:
 - **Detective Mysteries:** original fictional cases with suspects, evidence, timelines, and a final accusation.
 - **Mystery Lab:** create puzzles, check them for contradictions, and confirm they have exactly one solution.
 
-> **Status: Phase 7 (end-to-end tests, security review, deployment readiness).** All three experiences and accounts are in place and verified end to end in a real browser. A production configuration (one container, one origin) is ready and tested locally, but **the application is not deployed**: no hosting account or production database was available. See [`docs/deployment.md`](docs/deployment.md).
+> **Status: after Phase 7.** All three experiences and accounts are in place and verified end to end in a real browser. The project owner has deployed the production configuration (one container, one origin) on Render; the Mystery Lab stays off there until `LAB_ENABLED=true` is set deliberately. See [`docs/deployment.md`](docs/deployment.md).
 
 ---
 
 ## What works now
+
+### After Phase 7: content discovery, a signed-in Lab, more content
+
+- **Home page:** featured puzzles and cases (real data from the list APIs, one per difficulty first) with links to open them, and graceful loading, empty, and error states per section. Diagnostics moved to **System status** (`/status`, linked from the footer).
+- **Mystery Lab for signed-in authors:** in production every Lab call needs a session; edit keys can only claim legacy drafts; only your own puzzles can be updated; per-account quotas. `LAB_ENABLED` still defaults to off ([rules](docs/mystery-lab.md#public-lab-in-production)).
+- **Content:** 10 new Arena puzzles (14 in total) and 5 new detective cases (8 in total), each verified by the solver and an independent brute-force check ([`docs/arena.md`](docs/arena.md), [`docs/detective-mysteries.md`](docs/detective-mysteries.md)).
 
 ### Phase 7: end-to-end tests, security review, deployment readiness
 
@@ -67,7 +73,7 @@ It will have three connected experiences:
 - **Preview** a draft exactly as the Arena would show it.
 - **Publish safely:** the server re-validates on every publish, and only a proven-UNIQUE puzzle becomes a **new version**. Published versions are never modified, and a failed publish writes nothing.
 - **Generate candidate puzzles:** plant an answer, add true clues until the puzzle is unique, then remove clues one at a time, re-checking uniqueness after each removal. The result is a draft, not a published puzzle.
-- **Access:** drafts created while signed in belong to the account (Phase 6). Anonymous drafts have a private edit key kept in the browser. The Lab is off in production unless `LAB_ENABLED=true`; when on there, only accounts publish, only their own puzzles, with quotas ([public rules](docs/mystery-lab.md#public-lab-in-production)).
+- **Access:** drafts created while signed in belong to the account (Phase 6). Anonymous drafts have a private edit key kept in the browser. The Lab is off in production unless `LAB_ENABLED=true`; when on there, it is for signed-in accounts only, with their own puzzles and quotas ([rules](docs/mystery-lab.md#public-lab-in-production)).
 - **Details:** see [`docs/mystery-lab.md`](docs/mystery-lab.md).
 
 ### Phase 4: Detective Mysteries (`/cases`)
@@ -176,7 +182,7 @@ frontend/
     api/                 # API client (base URL handling, health request)
     app/                 # router setup and page layout
     components/          # shared UI pieces
-    features/status/     # system status panel and its hook and tests
+    features/status/     # system status panel (the /status page) and its hook and tests
     features/arena/      # Arena list, puzzle page, grid, progress storage, and tests
     features/cases/      # case list, investigation workspace, model, and tests
     features/lab/        # Lab landing page, draft editor, constraint editor, and tests
@@ -266,7 +272,7 @@ code .env                      # set DB_PASSWORD to the app role password
 | `DATABASE_URL` | Optional full URL for hosted databases (e.g. Neon). Takes priority over the `DB_*` values. `postgres://` and `postgresql://` URLs are both accepted. |
 | `TEST_DB_NAME` | Disposable database for integration tests, using the same credentials. The name **must end in `_test`**; the tests refuse to run otherwise because they empty it. |
 | `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API (exact origins; `*` is rejected because sessions use cookies). Also used to refuse writes from other sites. |
-| `LAB_ENABLED` | Turns the Mystery Lab on or off. When unset, it's on except in production. In production it runs under the public rules (accounts publish, quotas). |
+| `LAB_ENABLED` | Turns the Mystery Lab on or off. When unset, it's on except in production. In production it is then for signed-in accounts only, with quotas. |
 | `SESSION_*`, `AUTH_*` | Optional session lifetime, cookie, and rate-limit settings. The defaults suit local development; see [`docs/accounts.md`](docs/accounts.md#configuration). |
 | `APP_ENV` | `development`, `test`, or `production`. Production disables `/api/docs`. |
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, or `ERROR`. |
@@ -329,7 +335,8 @@ npm run dev
 ```
 
 Then open **http://localhost:5173**.
-- The "System status" panel shows the live result of `GET /api/health`.
+- The home page features three puzzles and three cases (one per difficulty first) loaded from `GET /api/arena/puzzles` and `GET /api/cases`, with links to open them. Each list loads on its own; if one fails, that section offers **Try again** and the rest of the page still works.
+- **System status** (footer link, or **http://localhost:5173/status**) shows the live result of `GET /api/health`.
 - **Arena** in the header (or **http://localhost:5173/arena**) lists the playable puzzles.
 - **Cases** (or **http://localhost:5173/cases**) lists the detective cases.
 - **Lab** (or **http://localhost:5173/lab**) opens the puzzle-authoring workspace.
@@ -396,9 +403,9 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 
 | Symptom | Likely cause and fix |
 |---|---|
-| Status panel: **"API unreachable"** | The backend isn't running. Start Terminal 1. Check http://localhost:8000/api/health directly. |
-| Status panel: **"Database unavailable"** (HTTP 503) | PostgreSQL is stopped or `backend/.env` is wrong. Check the service with `Get-Service postgresql*`, check credentials in `.env`, and look at the backend terminal log, which names the error type. |
-| Status panel: Migration **"Not applied"** | Run `.\.venv\Scripts\alembic upgrade head` in `backend/`. |
+| Status page: **"API unreachable"** | The backend isn't running. Start Terminal 1. Check http://localhost:8000/api/health directly. |
+| Status page: **"Database unavailable"** (HTTP 503) | PostgreSQL is stopped or `backend/.env` is wrong. Check the service with `Get-Service postgresql*`, check credentials in `.env`, and look at the backend terminal log, which names the error type. |
+| Status page: Migration **"Not applied"** | Run `.\.venv\Scripts\alembic upgrade head` in `backend/`. |
 | Lab says **"This browser does not hold the edit key"** | Anonymous drafts can only be opened in the browser that created them (the key is in this site's local storage). If the draft belongs to your account, sign in. To keep an anonymous draft in your account, open the Lab in its original browser while signed in and choose **Claim to my account**. |
 | **"Too many attempts"** when signing in | Too many failed sign-ins for that email or from this computer. Wait for the time shown (15 minutes by default). |
 | Signed out unexpectedly / **"Your session has ended"** | The session expired (14 days), you signed out elsewhere, or your password was changed on another device. Sign in again. Unsaved changes stay on the open page until you leave it. |

@@ -44,15 +44,15 @@ def test_health_ok_when_database_connected():
 def test_health_reports_lab_off_in_production_by_default():
     with _client_with_engine(_sqlite_engine("0005"), app_env="production", cors_origins="https://x.test") as client:
         body = client.get("/api/health").json()
-    assert body["features"] == {"lab": False}
+    assert body["features"] == {"lab": False, "lab_requires_account": False}
 
 
 def test_health_reports_lab_on_when_enabled():
     settings = {"app_env": "production", "cors_origins": "https://x.test", "lab_enabled": True}
     with _client_with_engine(_sqlite_engine("0005"), **settings) as client:
-        assert client.get("/api/health").json()["features"] == {"lab": True}
+        assert client.get("/api/health").json()["features"] == {"lab": True, "lab_requires_account": True}
     with _client_with_engine(_sqlite_engine("0005")) as client:  # development/test default: on
-        assert client.get("/api/health").json()["features"] == {"lab": True}
+        assert client.get("/api/health").json()["features"] == {"lab": True, "lab_requires_account": False}
 
 
 def test_health_reports_missing_migrations():
@@ -76,7 +76,7 @@ def test_health_returns_503_when_database_unreachable(unreachable_db_client):
         "migration_revision": None,
         "detail": "The database could not be reached.",
     }
-    assert body["features"] == {"lab": True}  # still reported while the database is down
+    assert body["features"] == {"lab": True, "lab_requires_account": False}  # still reported while the database is down
 
 
 def test_unhealthy_response_does_not_leak_connection_details(unreachable_db_client):

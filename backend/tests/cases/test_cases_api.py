@@ -15,7 +15,12 @@ pytestmark = pytest.mark.integration
 
 CASES = {c.slug: c for c in DETECTIVE_CASES}
 CULPRITS = {"wexcombe-sapphire": "Priya Nandakumar", "marlow-ledger": "Celeste Varga",
-            "halvard-station": "Mateo Ruiz"}
+            "halvard-station": "Mateo Ruiz", "clockmakers-commission": "Bettina Cole",
+            "lake-ondine-lanterns": "Gideon Pike", "forged-folio": "Jonas Mbeki",
+            "night-train-vellmar": "Oswin Tarrant", "glasshouse-sabotage": "Silas Grey"}
+# Easiest first, then by title: the order the list endpoint returns.
+LISTED = ["clockmakers-commission", "wexcombe-sapphire", "lake-ondine-lanterns", "marlow-ledger",
+          "night-train-vellmar", "halvard-station", "forged-folio", "glasshouse-sabotage"]
 PRIVATE = {"solution", "definition", "epilogue", "content_hash", "validation_stats", "claim", "dossier", "trace"}
 
 
@@ -46,10 +51,10 @@ def formal(slug):
 
 def test_list_shows_published_cases_easiest_first(client):
     body = client.get("/api/cases").json()
-    assert body["total"] == 3
-    assert [c["slug"] for c in body["items"]] == ["wexcombe-sapphire", "marlow-ledger", "halvard-station"]
-    first = body["items"][0]
-    assert first == {
+    assert body["total"] == 8
+    assert [c["slug"] for c in body["items"]] == LISTED
+    wexcombe = next(c for c in body["items"] if c["slug"] == "wexcombe-sapphire")
+    assert wexcombe == {
         "slug": "wexcombe-sapphire", "title": "The Wexcombe Sapphire",
         "summary": CASES["wexcombe-sapphire"].summary, "setting": "Country house", "difficulty": "easy",
         "version": 1, "suspect_count": 4, "evidence_count": 8, "key_evidence_count": 6, "event_count": 6,
@@ -59,7 +64,7 @@ def test_list_shows_published_cases_easiest_first(client):
 
 def test_list_pagination_and_bounds(client):
     page = client.get("/api/cases?limit=1&offset=2").json()
-    assert [c["slug"] for c in page["items"]] == ["halvard-station"] and page["total"] == 3
+    assert [c["slug"] for c in page["items"]] == ["lake-ondine-lanterns"] and page["total"] == 8
     for bad in ("limit=0", "limit=51", "offset=-3"):
         assert client.get(f"/api/cases?{bad}").status_code == 422
 

@@ -22,6 +22,8 @@ class Features(BaseModel):
     # Optional features switched on for this deployment (LAB_ENABLED), so the
     # frontend can hide what the API would refuse.
     lab: bool
+    # True when the Lab is on and only signed-in accounts may use it (production).
+    lab_requires_account: bool
 
 
 class HealthResponse(BaseModel):

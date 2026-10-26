@@ -9,6 +9,7 @@
  * waited minutes for it to exit.)
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createWriteStream, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,7 +48,19 @@ function stop(child: ChildProcess): void {
   }
 }
 
+/**
+ * Legacy keyed drafts (made without an account, as in Phase 5), one per
+ * browser project. In production nobody can create these any more, so the
+ * server script inserts them; journey 6 claims them. Random keys per run.
+ * Workers inherit process.env from global setup.
+ */
+function legacyDrafts(): string {
+  const draft = () => ({ id: randomUUID(), token: randomBytes(32).toString("base64url") });
+  return JSON.stringify({ desktop: draft(), phone: draft() });
+}
+
 export default async function globalSetup() {
+  process.env.E2E_LEGACY_DRAFTS = legacyDrafts();
   try {
     const busy = await fetch(`http://127.0.0.1:${PORT}/api/health`);
     throw new Error(`Port ${PORT} is already in use (HTTP ${busy.status}). Stop that server first.`);
