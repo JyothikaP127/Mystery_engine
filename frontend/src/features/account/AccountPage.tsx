@@ -5,6 +5,7 @@ import { ApiError } from "../../api/http";
 import { getDashboard, type Dashboard, type ProgressItem } from "../../api/progress";
 import { quietButton, secondaryButton } from "../../components/buttons";
 import { useAuth } from "../auth/AuthProvider";
+import { useFeatures } from "../flags/FeaturesProvider";
 import { RequireSignIn } from "./RequireSignIn";
 
 type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: Dashboard };
@@ -22,6 +23,7 @@ export function AccountPage() {
 
 function AccountOverview() {
   const { user, signOut } = useAuth();
+  const { lab } = useFeatures();
   const navigate = useNavigate();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -61,9 +63,11 @@ function AccountOverview() {
         <Link to="/account/settings" className={quietButton}>
           Settings
         </Link>
-        <Link to="/lab" className={quietButton}>
-          Your Lab drafts
-        </Link>
+        {lab === "on" && (
+          <Link to="/lab" className={quietButton}>
+            Your Lab drafts
+          </Link>
+        )}
         <button type="button" className={quietButton} onClick={onSignOut} disabled={signingOut}>
           {signingOut ? "Signing out…" : "Sign out"}
         </button>

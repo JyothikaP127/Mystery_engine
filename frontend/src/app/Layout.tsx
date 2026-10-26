@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { Logo } from "../components/Logo";
 import { useAuth } from "../features/auth/AuthProvider";
+import { useFeatures } from "../features/flags/FeaturesProvider";
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   `rounded-sm focus-visible:outline-2 focus-visible:outline-brass ${isActive ? "text-brass" : "text-paper-muted hover:text-paper"}`;
@@ -35,6 +36,7 @@ function AccountNav() {
 
 export function Layout() {
   const { expired } = useAuth();
+  const { lab } = useFeatures();
   const location = useLocation();
   return (
     <div className="flex min-h-dvh flex-col">
@@ -57,7 +59,7 @@ export function Layout() {
                   { to: "/", label: "Home", end: true },
                   { to: "/arena", label: "Arena", end: false },
                   { to: "/cases", label: "Cases", end: false },
-                  { to: "/lab", label: "Lab", end: false },
+                  ...(lab === "on" ? [{ to: "/lab", label: "Lab", end: false }] : []),
                 ].map((item) => (
                   <li key={item.to}>
                     <NavLink to={item.to} end={item.end} className={navLink}>

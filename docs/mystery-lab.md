@@ -25,6 +25,7 @@ Since Phase 6 there are two kinds of drafts (details in [`accounts.md`](accounts
 - **Publishing.** Anonymous visitors can still create keyed drafts and publish puzzles, so the Lab remains for **local or trusted use**.
   - It's controlled by `LAB_ENABLED`. When unset, the Lab is on in development and test and **off in production**; set `LAB_ENABLED=true` or `false` to decide explicitly.
   - When off, every `/api/lab` route returns 404.
+  - `GET /api/health` reports the setting as `features.lab`. The frontend reads it once on start: when it is not `true` (off, missing, or the check failed), the Lab is hidden from the navigation, home page, and account page, and `/lab` and `/lab/:id` show "The Mystery Lab isn't available on this site" without sending any Lab request.
 
 ## 2. Data model
 

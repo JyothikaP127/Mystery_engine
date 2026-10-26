@@ -6,7 +6,7 @@ from sqlalchemy import Engine
 
 from app.core.config import Settings
 from app.db.session import get_engine
-from app.schemas.health import AppInfo, HealthResponse
+from app.schemas.health import AppInfo, Features, HealthResponse
 from app.services.health import check_database
 
 router = APIRouter(tags=["health"])
@@ -40,5 +40,6 @@ def health(
             environment=settings.app_env,
         ),
         database=database,
+        features=Features(lab=settings.lab_active),
         checked_at=datetime.now(UTC),
     )

@@ -1,0 +1,42 @@
+/**
+ * Optional features switched on for this deployment, as reported by the
+ * server (GET /api/health → `features`).
+ *
+ * The Mystery Lab is off in production unless the server enables it, and its
+ * API then answers 404. The app asks once on start and hides the Lab unless
+ * the server says `lab: true`: a missing or invalid flag, or a failed health
+ * check, counts as off.
+ */
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+
+import { fetchHealth } from "../../api/health";
+
+export type LabAvailability = "loading" | "on" | "off";
+
+export interface Features {
+  lab: LabAvailability;
+}
+
+const FeaturesContext = createContext<Features>({ lab: "off" });
+
+export function FeaturesProvider({ children, initial }: { children: ReactNode; initial?: { lab: boolean } }) {
+  const [lab, setLab] = useState<LabAvailability>(initial ? (initial.lab ? "on" : "off") : "loading");
+
+  useEffect(() => {
+    if (initial) return;
+    const controller = new AbortController();
+    fetchHealth(controller.signal)
+      .then((result) => setLab(result.kind === "report" && result.report.features?.lab === true ? "on" : "off"))
+      .catch(() => {
+        // Only reached when this effect was cleaned up (request cancelled).
+      });
+    return () => controller.abort();
+    // Only on mount; `initial` is a test/bootstrap value.
+  }, []);
+
+  return <FeaturesContext.Provider value={{ lab }}>{children}</FeaturesContext.Provider>;
+}
+
+export function useFeatures(): Features {
+  return useContext(FeaturesContext);
+}

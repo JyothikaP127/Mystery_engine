@@ -18,10 +18,17 @@ class DatabaseHealth(BaseModel):
     detail: str | None = None
 
 
+class Features(BaseModel):
+    # Optional features switched on for this deployment (LAB_ENABLED), so the
+    # frontend can hide what the API would refuse.
+    lab: bool
+
+
 class HealthResponse(BaseModel):
     # "ok": app and database are both working.
     # "degraded": the app is running but the database is not reachable.
     status: Literal["ok", "degraded"]
     app: AppInfo
     database: DatabaseHealth
+    features: Features
     checked_at: datetime

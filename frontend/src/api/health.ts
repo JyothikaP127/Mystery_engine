@@ -9,6 +9,8 @@ export interface HealthReport {
     migration_revision: string | null;
     detail: string | null;
   };
+  /** Optional features of this deployment. Absent from older servers; read defensively. */
+  features?: { lab?: unknown };
   checked_at: string;
 }
 

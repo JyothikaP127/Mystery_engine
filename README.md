@@ -406,7 +406,7 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 | `npm run e2e`: **"e2e server exited early"** | Read `frontend/test-results/e2e-server.log`. Usually the test database isn't configured (`TEST_DB_NAME` in `backend/.env`) or `npm run build` failed. |
 | Sign-in works locally but **not in production** | Production requires HTTPS (the session cookie is `Secure`) and the frontend origin in `CORS_ORIGINS`. See [`docs/accounts.md`](docs/accounts.md#local-http-versus-production-https). |
 | "Forgot password" | Password reset by email is not available yet; no email service is configured. |
-| `/api/lab/...` returns **404** in production | The Lab is off in production unless `LAB_ENABLED=true`. |
+| `/api/lab/...` returns **404** in production | The Lab is off in production unless `LAB_ENABLED=true`. The frontend hides it when `GET /api/health` reports `"features": {"lab": false}`; a client built before this change still links to it. |
 | Cases page says **"No cases have been published yet"** | Run `.\.venv\Scripts\alembic upgrade head`, then `.\.venv\Scripts\python -m app.seed` in `backend/`. |
 | Arena says **"No puzzles have been published yet"** | Run `.\.venv\Scripts\alembic upgrade head`, then `.\.venv\Scripts\python -m app.seed` in `backend/`. |
 | Arena puzzle says it **"has been updated since you opened it"** | The puzzle was re-seeded with new content. Click **Reload puzzle**. Progress for the old version stays in the browser under that version. |

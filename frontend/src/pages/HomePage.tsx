@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { useFeatures } from "../features/flags/FeaturesProvider";
 import { SystemStatus } from "../features/status/SystemStatus";
 
 const experiences: { code: string; title: string; body: string; phase?: string; href?: string; linkLabel?: string }[] = [
@@ -27,6 +28,8 @@ const experiences: { code: string; title: string; body: string; phase?: string; 
 ];
 
 export function HomePage() {
+  const { lab } = useFeatures();
+  const shown = experiences.filter((e) => e.href !== "/lab" || lab === "on");
   return (
     <div className="mx-auto grid max-w-5xl gap-10 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
       <div>
@@ -39,7 +42,7 @@ export function HomePage() {
 
         <h2 className="mt-10 font-mono text-xs uppercase tracking-[0.2em] text-paper-muted">Experiences</h2>
         <ul className="mt-3 space-y-3">
-          {experiences.map((e) => (
+          {shown.map((e) => (
             <li key={e.code} className="flex gap-4 rounded-sm border border-paper/10 bg-ink-raised/50 p-4">
               <span
                 aria-hidden="true"

@@ -19,8 +19,8 @@ def _sqlite_engine(revision: str | None):
     return engine
 
 
-def _client_with_engine(engine) -> TestClient:
-    app = create_app(make_settings())
+def _client_with_engine(engine, **settings) -> TestClient:
+    app = create_app(make_settings(**settings))
     app.dependency_overrides[get_engine] = lambda: engine
     return TestClient(app)
 
@@ -39,6 +39,20 @@ def test_health_ok_when_database_connected():
     assert body["database"]["latency_ms"] >= 0
     assert body["database"]["detail"] is None
     assert "checked_at" in body
+
+
+def test_health_reports_lab_off_in_production_by_default():
+    with _client_with_engine(_sqlite_engine("0005"), app_env="production", cors_origins="https://x.test") as client:
+        body = client.get("/api/health").json()
+    assert body["features"] == {"lab": False}
+
+
+def test_health_reports_lab_on_when_enabled():
+    settings = {"app_env": "production", "cors_origins": "https://x.test", "lab_enabled": True}
+    with _client_with_engine(_sqlite_engine("0005"), **settings) as client:
+        assert client.get("/api/health").json()["features"] == {"lab": True}
+    with _client_with_engine(_sqlite_engine("0005")) as client:  # development/test default: on
+        assert client.get("/api/health").json()["features"] == {"lab": True}
 
 
 def test_health_reports_missing_migrations():
@@ -62,6 +76,7 @@ def test_health_returns_503_when_database_unreachable(unreachable_db_client):
         "migration_revision": None,
         "detail": "The database could not be reached.",
     }
+    assert body["features"] == {"lab": True}  # still reported while the database is down
 
 
 def test_unhealthy_response_does_not_leak_connection_details(unreachable_db_client):

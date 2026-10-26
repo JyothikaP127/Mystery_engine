@@ -6,6 +6,7 @@ import type { SessionState, User } from "../api/auth";
 import type { HealthReport } from "../api/health";
 import { routes } from "../app/routes";
 import { ANONYMOUS, AuthProvider } from "../features/auth/AuthProvider";
+import { FeaturesProvider } from "../features/flags/FeaturesProvider";
 
 export const TEST_USER: User = {
   id: "8d2f6a4e-1111-4222-8333-944455556666",
@@ -23,16 +24,24 @@ export function signedIn(user: User = TEST_USER): SessionState {
  * Render the app at `path`. The session defaults to anonymous without a
  * network call; pass `session: signedIn()` for a signed-in user, or
  * `session: "fetch"` to exercise the real GET /api/auth/session check.
+ * The Lab defaults to switched on, also without a network call; pass
+ * `features: { lab: false }`, or `features: "fetch"` to read GET /api/health.
  */
-export function renderApp(path = "/", options: { session?: SessionState | "fetch" } = {}) {
+export function renderApp(
+  path = "/",
+  options: { session?: SessionState | "fetch"; features?: { lab: boolean } | "fetch" } = {},
+) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const session = options.session ?? ANONYMOUS;
+  const features = options.features ?? { lab: true };
   return {
     router,
     ...render(
-      <AuthProvider initial={session === "fetch" ? undefined : session}>
-        <RouterProvider router={router} />
-      </AuthProvider>,
+      <FeaturesProvider initial={features === "fetch" ? undefined : features}>
+        <AuthProvider initial={session === "fetch" ? undefined : session}>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </FeaturesProvider>,
     ),
   };
 }

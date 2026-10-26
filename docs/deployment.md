@@ -36,7 +36,7 @@ How it is built:
   2. `alembic upgrade head`: forward only, never downgrades.
   3. Seed the built-in puzzles and cases. This is idempotent, and content is published only if the solver proves it UNIQUE.
   4. Start uvicorn, trusting `X-Forwarded-*` only from `FORWARDED_ALLOW_IPS`, with no `Server` header.
-- **Health check:** `GET /api/health` returns 200 when the database is reachable and migrated, and 503 otherwise.
+- **Health check:** `GET /api/health` returns 200 when the database is reachable (check `database.migration_revision` for the schema version; it is `null` before migrations), and 503 when it is not. It also reports `features.lab`, which the frontend uses to hide the Lab when it is off.
 
 ## Environment variables
 
