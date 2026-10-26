@@ -22,10 +22,28 @@ Since Phase 6 there are two kinds of drafts (details in [`accounts.md`](accounts
   - The claim is atomic.
   - It erases the key hash, so the key never opens the draft again.
   - A draft that already has an owner cannot be claimed.
-- **Publishing.** Anonymous visitors can still create keyed drafts and publish puzzles, so the Lab remains for **local or trusted use**.
+- **Publishing.** In development and test, anonymous visitors can still create keyed drafts and publish puzzles, and any Arena puzzle can be opened and republished (trusted, local use). Production uses the [public rules](#public-lab-in-production) instead.
   - It's controlled by `LAB_ENABLED`. When unset, the Lab is on in development and test and **off in production**; set `LAB_ENABLED=true` or `false` to decide explicitly.
   - When off, every `/api/lab` route returns 404.
   - `GET /api/health` reports the setting as `features.lab`. The frontend reads it once on start: when it is not `true` (off, missing, or the check failed), the Lab is hidden from the navigation, home page, and account page, and `/lab` and `/lab/:id` show "The Mystery Lab isn't available on this site" without sending any Lab request.
+
+### Public Lab in production
+
+When `APP_ENV=production` and `LAB_ENABLED=true` (`Settings.lab_public`):
+
+- **Publishing needs an account** (401 otherwise). Anonymous visitors can still try the Lab with keyed drafts, then sign in and claim them.
+- **Only your own puzzles** can be opened with "Edit a published puzzle" or given a new version: those published from one of your account's drafts. Copying anyone else's puzzle returns 404, as for an unknown slug; it would reveal the formal constraints and, through validation, the solution. Reusing someone else's slug is a publish blocker. `GET /api/lab/editable-puzzles` lists the puzzles you may open.
+- **Quotas** (`app/services/lab_limits.py`), per account, or per client address plus a shared total for anonymous visitors. Exceeding one returns 429 `lab_limit_reached` with `Retry-After`:
+
+  | Action | Account | Client address | All anonymous | Window |
+  |---|---|---|---|---|
+  | New drafts (blank, copied, generated) | 60 | 20 | 300 | 1 hour |
+  | Validations and publish attempts | 120 | 40 | 600 | 1 hour |
+  | Generations | 10 | 5 | 50 | 1 hour |
+  | Successful publications | 10 | – | – | 1 day |
+
+- **At most 100 drafts per account** (422 `draft_limit_reached`, also on claim). Deleting drafts frees space.
+- **In every environment**, at most 2 solver runs (validate, publish, generate) at once per process; another request gets 503 `lab_busy` with `Retry-After: 5` instead of waiting.
 
 ## 2. Data model
 
@@ -175,7 +193,8 @@ All endpoints are under `/api/lab`. Operations on a keyed draft need `X-Lab-Toke
 | `POST /drafts/{id}/validate` | Server validation report (author-only) |
 | `GET /drafts/{id}/preview` | The **public Arena model** (`PuzzleDetail`) built from the draft. Nothing is published, and there is no solution field. |
 | `POST /drafts/{id}/publish` | `{"revision"}` → `{slug, version, outcome, message}` or 422 with blockers |
-| `POST /drafts/from-puzzle/{slug}` | New draft from a published Arena puzzle |
+| `GET /editable-puzzles` | Published Arena puzzles you may open as a draft (in production: only your own) |
+| `POST /drafts/from-puzzle/{slug}` | New draft from a published Arena puzzle (in production: only your own) |
 | `POST /generate` | Generate a candidate puzzle as a new draft, with a generation report |
 
 **Privacy.**
@@ -221,7 +240,7 @@ The frontend Lab fixtures (`frontend/src/test/fixtures/lab/`) were captured from
 
 ## 10. Limitations
 
-- **Access:** account drafts are private to their owner, but anonymous keyed drafts still exist and anyone can publish through one, so the Lab is still meant for local or trusted use (off in production by default). There are no roles (such as "editor") yet.
+- **Access:** outside production, anyone can publish through a keyed draft and republish any Arena puzzle (trusted use). In production the [public rules](#public-lab-in-production) apply, but there is no moderation or unpublish action, and no roles (such as "editor") yet. See [`security.md`](security.md#remaining-risks-and-unverified-areas).
 - **Puzzle model:** only the solver's grid model is supported (equal category sizes, one item per row per category). Cases (Phase 4) are authored in code, not in the Lab.
 - **Text vs. logic:** clue text isn't checked against the formal constraints. The author must make them match.
 - **Generator scope:** the generator uses fixed vocabulary and only `same`, `different`, `before`, `adjacent`, and `offset` clues. It does not produce claims or truth-count puzzles.

@@ -2,7 +2,7 @@
  * Mystery Lab API (author-only). Mirrors backend/app/schemas/lab.py.
  * Every draft operation sends the draft's edit key as X-Lab-Token.
  */
-import type { Difficulty, PuzzleDetail } from "./arena";
+import type { Difficulty, PuzzleDetail, PuzzleList } from "./arena";
 import { requestJson } from "./http";
 
 export type Id = string;
@@ -205,6 +205,9 @@ export const publishDraft = (id: string, token: string | undefined, revision: nu
     headers: key(token),
     body: { revision },
   });
+
+/** Published puzzles this visitor may open as a draft (in production: only their own). */
+export const listEditablePuzzles = (signal?: AbortSignal) => requestJson<PuzzleList>("/api/lab/editable-puzzles", { signal });
 
 export const draftFromPuzzle = (slug: string) =>
   requestJson<Created>(`/api/lab/drafts/from-puzzle/${encodeURIComponent(slug)}`, { method: "POST" });

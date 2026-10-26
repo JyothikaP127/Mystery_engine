@@ -119,10 +119,13 @@ def _to_loaded(row) -> LoadedPuzzle:
     )
 
 
-def list_puzzles(session: Session, limit: int, offset: int) -> PuzzleList:
-    total = session.scalar(select(func.count()).select_from(_published_versions().subquery())) or 0
+def list_puzzles(session: Session, limit: int, offset: int, only_ids: set[int] | None = None) -> PuzzleList:
+    query = _published_versions()
+    if only_ids is not None:
+        query = query.where(Puzzle.id.in_(only_ids))
+    total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = session.execute(
-        _published_versions().order_by(_DIFFICULTY_ORDER, Puzzle.title, Puzzle.id).limit(limit).offset(offset)
+        query.order_by(_DIFFICULTY_ORDER, Puzzle.title, Puzzle.id).limit(limit).offset(offset)
     ).all()
     items = []
     for row in rows:

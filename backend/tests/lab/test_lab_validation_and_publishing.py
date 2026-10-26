@@ -201,6 +201,11 @@ def test_editing_a_published_puzzle_creates_a_new_version_and_keeps_the_old(clie
     reset_and_seed(fresh)
 
 
+def test_outside_production_every_arena_puzzle_is_editable(client):
+    slugs = [p["slug"] for p in client.get("/api/lab/editable-puzzles").json()["items"]]
+    assert "garden-party" in slugs and not any(s.startswith("case-") for s in slugs)
+
+
 def test_case_puzzles_cannot_be_opened_in_the_lab(client):
     r = client.post("/api/lab/drafts/from-puzzle/case-wexcombe-sapphire")
     assert r.status_code == 404

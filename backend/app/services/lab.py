@@ -10,6 +10,11 @@
 Access: a draft with an owner is reachable only through the owner's session
 (any edit key is ignored). A draft without an owner is reachable only with
 its edit key. Both failures look exactly like an unknown draft (404).
+
+Public (production) rules, ``public=True``: publishing needs an account, and
+an existing puzzle can be copied into a draft or given a new version only by
+the account that published it. Copying exposes the formal constraints (and
+validation then the solution), which the public Arena API never reveals.
 """
 
 from __future__ import annotations
@@ -80,6 +85,19 @@ def _load(session: Session, draft_id: str, token: str | None, user_id: str | Non
     elif not _key_matches(draft, token):
         raise _not_found()
     return draft
+
+
+def own_published_ids(session: Session, user_id: str | None) -> set[int]:
+    """Puzzles published from this account's drafts."""
+    if user_id is None:
+        return set()
+    return set(session.scalars(select(LabDraft.published_puzzle_id).where(
+        LabDraft.owner_id == user_id, LabDraft.published_puzzle_id.is_not(None))).all())
+
+
+def sign_in_to_publish() -> AppError:
+    return AppError(401, "not_authenticated",
+                    "Sign in to publish. A draft kept with an edit key can be claimed into your account first.")
 
 
 # ------------------------------------------------------------------- content
@@ -289,9 +307,21 @@ def delete_draft(session: Session, draft_id: str, token: str | None, user_id: st
     session.commit()
 
 
-def from_published(session: Session, slug: str, owner_id: str | None = None) -> tuple[LabDraft, str | None]:
+def editable_puzzles(session: Session, user_id: str | None, public: bool = False) -> list:
+    """Arena puzzles the caller may open as a draft: all of them in trusted mode,
+    only the caller's own in public mode."""
+    if not public:
+        return arena.list_puzzles(session, 50, 0).items
+    ids = own_published_ids(session, user_id)
+    return arena.list_puzzles(session, 50, 0, only_ids=ids).items if ids else []
+
+
+def from_published(session: Session, slug: str, owner_id: str | None = None,
+                   public: bool = False) -> tuple[LabDraft, str | None]:
     """Start a new draft from a published Arena puzzle (never a case puzzle)."""
     p = arena.load_published(session, slug)  # Arena only: kind == "arena"
+    if public and p.puzzle_id not in own_published_ids(session, owner_id):
+        raise AppError(404, "puzzle_not_found", "No published puzzle has that name.")  # as if unknown
     definition = p.definition.model_dump(mode="json", exclude_none=True)
     by_id = {c["id"]: c for c in definition.get("constraints", [])}
     clues = []
@@ -315,12 +345,17 @@ def from_published(session: Session, slug: str, owner_id: str | None = None) -> 
 # ---------------------------------------------------------------- validation
 
 
-def _slug_conflict(session: Session, draft: LabDraft, slug: str) -> str | None:
+def _slug_conflict(session: Session, draft: LabDraft, slug: str, public: bool = False) -> str | None:
     existing = session.execute(select(Puzzle.id, Puzzle.kind).where(Puzzle.slug == slug)).one_or_none()
     if existing is None:
         return None
     if existing.kind != "arena":
         return f"The slug {slug!r} is used by a detective case. Choose another slug."
+    if public:
+        if existing.id in own_published_ids(session, draft.owner_id):
+            return None  # a new version of a puzzle this account published
+        return (f"The slug {slug!r} already belongs to a published puzzle that your account did not publish. "
+                "Choose another slug to publish this as a new puzzle.")
     if existing.id in (draft.base_puzzle_id, draft.published_puzzle_id):
         return None  # publishing a new version of this draft's own puzzle
     return (f"The slug {slug!r} already belongs to another published puzzle. Choose another slug, "
@@ -404,7 +439,8 @@ def _solver_report(content: LabDraftContent, limits: SolverLimits) -> SolverRepo
     )
 
 
-def build_report(session: Session, draft: LabDraft, limits: SolverLimits | None = None) -> ValidationReport:
+def build_report(session: Session, draft: LabDraft, limits: SolverLimits | None = None,
+                 public: bool = False) -> ValidationReport:
     limits = limits or LAB_LIMITS
     content = LabDraftContent.model_validate(draft.content)
     issues = definition_issues(content)
@@ -420,7 +456,7 @@ def build_report(session: Session, draft: LabDraft, limits: SolverLimits | None 
         elif not solver_report.solution_verified:
             blockers.append("The solution failed independent verification.")  # would indicate a solver bug
     blockers += _text_blockers(content)
-    conflict = _slug_conflict(session, draft, content.slug)
+    conflict = _slug_conflict(session, draft, content.slug, public)
     if conflict:
         blockers.append(conflict)
     return ValidationReport(
@@ -430,9 +466,10 @@ def build_report(session: Session, draft: LabDraft, limits: SolverLimits | None 
 
 
 def validate_draft(session: Session, draft_id: str, token: str | None,
-                   limits: SolverLimits | None = None, user_id: str | None = None) -> ValidationReport:
+                   limits: SolverLimits | None = None, user_id: str | None = None,
+                   public: bool = False) -> ValidationReport:
     draft = _load(session, draft_id, token, user_id, lock=True)
-    report = build_report(session, draft, limits)
+    report = build_report(session, draft, limits, public)
     draft.validation = ValidationSummary(
         revision=report.revision,
         status="INVALID" if report.solver is None else report.solver.status,
@@ -472,13 +509,15 @@ def preview(session: Session, draft_id: str, token: str | None, user_id: str | N
 
 
 def publish(session: Session, draft_id: str, token: str | None, revision: int,
-            user_id: str | None = None) -> PublishResponse:
+            user_id: str | None = None, public: bool = False) -> PublishResponse:
     """Re-validate everything on the server and publish atomically."""
+    if public and user_id is None:
+        raise sign_in_to_publish()
     draft = _load(session, draft_id, token, user_id, lock=True)
     if revision != draft.revision:
         raise AppError(409, "stale_revision", "The draft changed since you validated it. Validate again.",
                        {"current_revision": draft.revision})
-    report = build_report(session, draft)  # fresh server-side validation; client results are not trusted
+    report = build_report(session, draft, public=public)  # fresh server-side validation; client results are not trusted
     if not report.eligible_to_publish:
         session.rollback()
         raise AppError(422, "publish_refused", "This draft cannot be published yet.",

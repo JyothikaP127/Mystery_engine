@@ -124,6 +124,13 @@ class Settings(BaseSettings):
         return self.lab_enabled if self.lab_enabled is not None else self.app_env != "production"
 
     @property
+    def lab_public(self) -> bool:
+        """Production Lab rules: only accounts publish, only their own puzzles can
+        be copied or given new versions, and quotas apply (app/services/lab_limits.py).
+        Development and tests keep the open, trusted authoring of earlier phases."""
+        return self.app_env == "production"
+
+    @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 

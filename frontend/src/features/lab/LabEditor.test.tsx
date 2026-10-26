@@ -94,7 +94,7 @@ describe("Lab editor: loading, editing, saving", () => {
 
   it("warns before navigating away with unsaved changes", async () => {
     const user = userEvent.setup();
-    await openEditor({ "POST /api/lab/drafts/lookup": () => json({ items: [] }), "GET /api/arena/puzzles?limit=50": () => json({ items: [], total: 0, limit: 50, offset: 0 }) });
+    await openEditor({ "POST /api/lab/drafts/lookup": () => json({ items: [] }), "GET /api/lab/editable-puzzles": () => json({ items: [], total: 0, limit: 50, offset: 0 }) });
     await rename(user, "Not saved");
     await user.click(screen.getByRole("link", { name: "← Mystery Lab" }));
     const dialog = screen.getByRole("alertdialog", { name: "Unsaved changes" });
@@ -235,6 +235,21 @@ describe("Lab editor: validation, preview, publishing", () => {
     expect(alert).toHaveTextContent("already belongs to another published puzzle");
     await user.click(tab("Details"));
     expect(screen.getByLabelText("Title")).toHaveValue(draft.content.title);
+  });
+
+  it.each([
+    [apiError(401, "not_authenticated", "Sign in to publish. A draft kept with an edit key can be claimed into your account first."), "Sign in to publish"],
+    [apiError(429, "lab_limit_reached", "You have reached the Mystery Lab limit for now. Try again in about 5 minutes."), "Mystery Lab limit"],
+    [apiError(503, "lab_busy", "The puzzle checker is busy right now. Try again in a few seconds."), "checker is busy"],
+  ])("explains production refusals (%#) and keeps the draft", async (response, text) => {
+    const user = userEvent.setup();
+    await openEditor({ [VALIDATE]: () => json(asRevision(unique, 1)), [PUBLISH]: () => response });
+    await user.click(screen.getByRole("button", { name: "Validate" }));
+    await user.click(tab("Publish"));
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(text);
+    expect(alert).toHaveTextContent("Your draft was not changed.");
   });
 
   it("does not offer publishing for a non-unique result", async () => {

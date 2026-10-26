@@ -67,7 +67,7 @@ It will have three connected experiences:
 - **Preview** a draft exactly as the Arena would show it.
 - **Publish safely:** the server re-validates on every publish, and only a proven-UNIQUE puzzle becomes a **new version**. Published versions are never modified, and a failed publish writes nothing.
 - **Generate candidate puzzles:** plant an answer, add true clues until the puzzle is unique, then remove clues one at a time, re-checking uniqueness after each removal. The result is a draft, not a published puzzle.
-- **Access:** drafts created while signed in belong to the account (Phase 6). Anonymous drafts have a private edit key kept in the browser. The Lab is off in production unless `LAB_ENABLED=true`.
+- **Access:** drafts created while signed in belong to the account (Phase 6). Anonymous drafts have a private edit key kept in the browser. The Lab is off in production unless `LAB_ENABLED=true`; when on there, only accounts publish, only their own puzzles, with quotas ([public rules](docs/mystery-lab.md#public-lab-in-production)).
 - **Details:** see [`docs/mystery-lab.md`](docs/mystery-lab.md).
 
 ### Phase 4: Detective Mysteries (`/cases`)
@@ -266,7 +266,7 @@ code .env                      # set DB_PASSWORD to the app role password
 | `DATABASE_URL` | Optional full URL for hosted databases (e.g. Neon). Takes priority over the `DB_*` values. `postgres://` and `postgresql://` URLs are both accepted. |
 | `TEST_DB_NAME` | Disposable database for integration tests, using the same credentials. The name **must end in `_test`**; the tests refuse to run otherwise because they empty it. |
 | `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API (exact origins; `*` is rejected because sessions use cookies). Also used to refuse writes from other sites. |
-| `LAB_ENABLED` | Turns the Mystery Lab on or off. When unset, it's on except in production. |
+| `LAB_ENABLED` | Turns the Mystery Lab on or off. When unset, it's on except in production. In production it runs under the public rules (accounts publish, quotas). |
 | `SESSION_*`, `AUTH_*` | Optional session lifetime, cookie, and rate-limit settings. The defaults suit local development; see [`docs/accounts.md`](docs/accounts.md#configuration). |
 | `APP_ENV` | `development`, `test`, or `production`. Production disables `/api/docs`. |
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, or `ERROR`. |
@@ -407,6 +407,7 @@ CI uses throwaway credentials that exist only inside the container. It never dep
 | Sign-in works locally but **not in production** | Production requires HTTPS (the session cookie is `Secure`) and the frontend origin in `CORS_ORIGINS`. See [`docs/accounts.md`](docs/accounts.md#local-http-versus-production-https). |
 | "Forgot password" | Password reset by email is not available yet; no email service is configured. |
 | `/api/lab/...` returns **404** in production | The Lab is off in production unless `LAB_ENABLED=true`. The frontend hides it when `GET /api/health` reports `"features": {"lab": false}`; a client built before this change still links to it. |
+| Lab returns **429** `lab_limit_reached` or **503** `lab_busy` | A production quota was reached (wait for `Retry-After`), or every solver slot was busy (retry in a few seconds). |
 | Cases page says **"No cases have been published yet"** | Run `.\.venv\Scripts\alembic upgrade head`, then `.\.venv\Scripts\python -m app.seed` in `backend/`. |
 | Arena says **"No puzzles have been published yet"** | Run `.\.venv\Scripts\alembic upgrade head`, then `.\.venv\Scripts\python -m app.seed` in `backend/`. |
 | Arena puzzle says it **"has been updated since you opened it"** | The puzzle was re-seeded with new content. Click **Reload puzzle**. Progress for the old version stays in the browser under that version. |

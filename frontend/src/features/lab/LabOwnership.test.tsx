@@ -11,13 +11,13 @@ import { loadKeys, rememberKey } from "./labStore";
 
 const MINE = "GET /api/lab/drafts";
 const LOOKUP = "POST /api/lab/drafts/lookup";
-const ARENA = "GET /api/arena/puzzles?limit=50";
+const EDITABLE = "GET /api/lab/editable-puzzles";
 const owned = { ...draft, access: "account" as const };
 const ownedSummary = { ...lookup.items[0]!, id: "aaaaaaaa-0000-4000-8000-000000000001", title: "My account draft", access: "account" };
 
 describe("Mystery Lab when signed in", () => {
   it("lists the account's drafts and never asks for edit keys it does not hold", async () => {
-    const { requests } = mockApi({ [MINE]: () => json({ items: [ownedSummary] }), [ARENA]: () => json(list) });
+    const { requests } = mockApi({ [MINE]: () => json({ items: [ownedSummary] }), [EDITABLE]: () => json(list) });
     renderApp("/lab", { session: signedIn() });
     const region = screen.getByRole("region", { name: "Your drafts" });
     expect(await within(region).findByText("My account draft")).toBeInTheDocument();
@@ -33,7 +33,7 @@ describe("Mystery Lab when signed in", () => {
       [MINE]: [() => json({ items: [] }), () => json({ items: [{ ...claimed, access: "account" }] })],
       [LOOKUP]: () => json({ items: [claimed] }),
       [`POST /api/lab/drafts/${claimed.id}/claim`]: () => json({ ...owned, id: claimed.id }),
-      [ARENA]: () => json(list),
+      [EDITABLE]: () => json(list),
     });
     renderApp("/lab", { session: signedIn() });
     const keyed = await screen.findByRole("region", { name: "Drafts in this browser (edit keys)" });
@@ -50,7 +50,7 @@ describe("Mystery Lab when signed in", () => {
     const user = userEvent.setup();
     const { requests } = mockApi({
       [MINE]: () => json({ items: [] }),
-      [ARENA]: () => json(list),
+      [EDITABLE]: () => json(list),
       "POST /api/lab/drafts": () => json({ draft: owned, token: null }, 201),
       [`GET /api/lab/drafts/${draft.id}`]: () => json(owned),
     });

@@ -11,12 +11,12 @@ import { apiError, json, mockApi } from "../../test/mockApi";
 import { loadKeys, rememberKey } from "./labStore";
 
 const LOOKUP = "POST /api/lab/drafts/lookup";
-const ARENA = "GET /api/arena/puzzles?limit=50";
+const EDITABLE = "GET /api/lab/editable-puzzles";
 
 describe("Lab landing page", () => {
   it("lists this browser's drafts with status labels", async () => {
     rememberKey({ id: draft.id, token: "key-1" });
-    const { requests } = mockApi({ [LOOKUP]: () => json(lookup), [ARENA]: () => json(list) });
+    const { requests } = mockApi({ [LOOKUP]: () => json(lookup), [EDITABLE]: () => json(list) });
     renderApp("/lab");
     const region = screen.getByRole("region", { name: "Your drafts" });
     const items = await within(region).findAllByRole("listitem");
@@ -31,7 +31,7 @@ describe("Lab landing page", () => {
 
   it("shows an empty state and retries after an error", async () => {
     const user = userEvent.setup();
-    mockApi({ [LOOKUP]: [() => apiError(503, "database_unavailable", "The database is down."), () => json({ items: [] })], [ARENA]: () => json(list) });
+    mockApi({ [LOOKUP]: [() => apiError(503, "database_unavailable", "The database is down."), () => json({ items: [] })], [EDITABLE]: () => json(list) });
     renderApp("/lab");
     expect(await screen.findByRole("alert")).toHaveTextContent("The database is down.");
     await user.click(screen.getByRole("button", { name: "Try again" }));
@@ -42,7 +42,7 @@ describe("Lab landing page", () => {
     const user = userEvent.setup();
     mockApi({
       [LOOKUP]: () => json({ items: [] }),
-      [ARENA]: () => json(list),
+      [EDITABLE]: () => json(list),
       "POST /api/lab/drafts": () => json({ draft, token: "new-key" }, 201),
       [`GET /api/lab/drafts/${draft.id}`]: () => json(draft),
     });
@@ -56,7 +56,7 @@ describe("Lab landing page", () => {
     const user = userEvent.setup();
     const { requests } = mockApi({
       [LOOKUP]: () => json({ items: [] }),
-      [ARENA]: () => json(list),
+      [EDITABLE]: () => json(list),
       "POST /api/lab/generate": () => json(generated, 201),
       [`GET /api/lab/drafts/${generated.draft.id}`]: () => json(generated.draft),
     });
@@ -71,7 +71,7 @@ describe("Lab landing page", () => {
     const user = userEvent.setup();
     mockApi({
       [LOOKUP]: () => json({ items: [] }),
-      [ARENA]: () => json(list),
+      [EDITABLE]: () => json(list),
       "POST /api/lab/generate": () => apiError(422, "generation_failed", "No proven-unique puzzle could be generated within the limits."),
     });
     renderApp("/lab");
@@ -83,7 +83,7 @@ describe("Lab landing page", () => {
     const user = userEvent.setup();
     const { requests } = mockApi({
       [LOOKUP]: () => json({ items: [] }),
-      [ARENA]: () => json(list),
+      [EDITABLE]: () => json(list),
       "POST /api/lab/drafts/from-puzzle/garden-party": () => json({ draft, token: "k" }, 201),
       [`GET /api/lab/drafts/${draft.id}`]: () => json(draft),
     });

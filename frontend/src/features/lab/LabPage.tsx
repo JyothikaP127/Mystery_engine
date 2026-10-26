@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
-import { listPuzzles, type PuzzleSummary } from "../../api/arena";
+import type { PuzzleSummary } from "../../api/arena";
 import { ApiError } from "../../api/http";
 import {
   claimDraft,
   createDraft,
   draftFromPuzzle,
   generatePuzzle,
+  listEditablePuzzles,
   listMyDrafts,
   lookupDrafts,
   type DraftSummary,
@@ -51,7 +52,7 @@ export function LabPage() {
       .catch((e: unknown) => {
         if (!controller.signal.aborted) setList({ kind: "error", message: message(e, "Your drafts could not be loaded.") });
       });
-    listPuzzles(controller.signal)
+    listEditablePuzzles(controller.signal)
       .then((r) => setPublished(r.items))
       .catch(() => setPublished([]));
     return () => controller.abort();

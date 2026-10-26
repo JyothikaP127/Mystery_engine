@@ -8,7 +8,7 @@ import { healthReport, renderApp, signedIn } from "../../test/helpers";
 import { json, mockApi } from "../../test/mockApi";
 
 const HEALTH = "GET /api/health";
-const ARENA = "GET /api/arena/puzzles?limit=50";
+const EDITABLE = "GET /api/lab/editable-puzzles";
 const health = (features: unknown) => () => json({ ...healthReport(), features });
 
 const mainNav = () => screen.getByRole("navigation", { name: "Main" });
@@ -80,11 +80,13 @@ describe("Mystery Lab availability (server feature flag)", () => {
     const { requests } = mockApi({
       [HEALTH]: health({ lab: true }),
       "POST /api/lab/drafts/lookup": () => json({ items: [] }),
-      [ARENA]: () => json(list),
+      [EDITABLE]: () => json(list),
     });
     renderApp("/lab", { features: "fetch" });
     expect(await screen.findByRole("heading", { level: 1, name: "Build a puzzle" })).toBeInTheDocument();
-    await waitFor(() => expect(labRequests(requests).map((r) => r.url)).toEqual(["/api/lab/drafts/lookup"]));
+    await waitFor(() =>
+      expect(labRequests(requests).map((r) => r.url).sort()).toEqual(["/api/lab/drafts/lookup", "/api/lab/editable-puzzles"]),
+    );
   });
 
   it("hides the account page's Lab shortcut when the Lab is off", async () => {
