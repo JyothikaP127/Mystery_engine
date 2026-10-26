@@ -105,6 +105,11 @@ def no_store(response: Response) -> None:
     response.headers["Cache-Control"] = "no-store"
 
 
+def revalidate(response: Response) -> None:
+    """Public responses that can change (a puzzle can be unpublished): caches must check before reuse."""
+    response.headers["Cache-Control"] = "no-cache"
+
+
 # -------------------------------------------------------------------- cookie
 
 

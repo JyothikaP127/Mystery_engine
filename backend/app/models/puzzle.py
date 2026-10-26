@@ -7,7 +7,11 @@
 
 A puzzle is playable only when ``status == "published"`` and
 ``published_version`` points at one of its versions whose validation status
-is ``UNIQUE`` (enforced by ``app.services.publishing``).
+is ``UNIQUE`` (enforced by ``app.services.publishing``). An ``unpublished``
+Arena puzzle keeps its versions and attempts but is served by no public API;
+``owner_id`` is the account that first published it from a Lab draft (none
+for built-in puzzles), and the ``unpublished_*`` columns audit the latest
+unpublish (see app/services/lab.py and app/moderation.py).
 """
 
 from datetime import datetime
@@ -33,7 +37,7 @@ from app.db.base import Base
 
 DIFFICULTIES = ("easy", "medium", "hard")
 PUZZLE_TYPES = ("grid", "ordering", "truth")
-PUZZLE_STATUSES = ("draft", "published")
+PUZZLE_STATUSES = ("draft", "published", "unpublished")
 # "arena" puzzles appear in the Arena; "case" puzzles hold the formal logic
 # of a detective case and are reached only through their case.
 PUZZLE_KINDS = ("arena", "case")
@@ -53,6 +57,11 @@ class Puzzle(Base):
         CheckConstraint(_in("kind", PUZZLE_KINDS), name="kind"),
         CheckConstraint("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="slug_format"),
         CheckConstraint("status <> 'published' OR published_version IS NOT NULL", name="published_has_version"),
+        CheckConstraint(
+            "status <> 'unpublished' OR "
+            "(kind = 'arena' AND published_version IS NOT NULL AND unpublished_at IS NOT NULL)",
+            name="unpublished_is_arena_with_history",
+        ),
         # The published version must be one of this puzzle's own versions.
         ForeignKeyConstraint(
             ["id", "published_version"],
@@ -73,6 +82,10 @@ class Puzzle(Base):
     status: Mapped[str] = mapped_column(String(16), server_default="draft")
     kind: Mapped[str] = mapped_column(String(16), server_default="arena")
     published_version: Mapped[int | None] = mapped_column(Integer)
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    unpublished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    unpublished_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    unpublished_reason: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

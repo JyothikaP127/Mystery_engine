@@ -53,7 +53,7 @@ Set these on the host. **Never** commit values; `.env` files are excluded from G
 | `LAB_ENABLED` | optional | Leave unset or `false` (the Lab is then off and hidden). Set `true` to open the Mystery Lab to **signed-in accounts**: in production it runs under the [signed-in rules](mystery-lab.md#public-lab-in-production) (session required for every Lab call, only your own puzzles, quotas). `GET /api/health` reports it as `features.lab` and `features.lab_requires_account`; the frontend follows those at run time, so no rebuild is needed. There is still no moderation (see [`security.md`](security.md#remaining-risks-and-unverified-areas)). |
 | `WEB_CONCURRENCY` | optional | uvicorn worker processes (default 1). Rate limits and sessions are in PostgreSQL, so several workers are safe. |
 | `SESSION_TTL_HOURS`, `SESSION_COOKIE_SAMESITE` | optional | Defaults 336 and `lax`. `SESSION_COOKIE_SECURE=false` is refused in production. |
-| `AUTH_*` | optional | Rate limits; see [`accounts.md`](accounts.md#configuration). |
+| `AUTH_*` | optional | Rate limits; see [`accounts.md`](accounts.md#configuration). `AUTH_MAX_REGISTRATIONS_TOTAL` (default 100 per hour, all clients together) is the cap that client-address spoofing cannot get around. |
 | `LOG_LEVEL` | optional | `INFO` by default. |
 | `VITE_API_BASE_URL` | build time | Leave **empty** for the one-origin setup (the image does). |
 
@@ -91,6 +91,18 @@ uvicorn uses `X-Forwarded-For` for the client address only from addresses in `FO
   - **Per-account limits** do not depend on the address: 5 failed sign-ins per 15 minutes per email.
   - **Password checks are capped** at 4 at a time, so bursts cannot exhaust memory.
 - **Better:** where the host documents its proxy address range, set it instead of `*`.
+- **How uvicorn picks the address** (0.54): with `*` it uses the **leftmost** `X-Forwarded-For` entry, which a client can write itself. With a list of trusted proxies it walks the header from the right and uses the first address that is not a trusted proxy, which is the one a trusted proxy appended.
+- **Recommendation for Render (not applied; it is a service setting):** first observe the `X-Forwarded-For` and peer addresses Render actually delivers, for example with a temporary log line on a test deploy. Then, if Render's proxies connect from private addresses, set `FORWARDED_ALLOW_IPS` to those ranges (for example `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`) instead of `*`. Until then, the site-wide caps (`AUTH_MAX_REGISTRATIONS_TOTAL`, the Lab's all-accounts quotas) are what limit abuse from forged addresses.
+
+### Schema migrations on deploy
+
+`scripts/start.py` runs `alembic upgrade head` on every start, so **deploying a commit that adds a migration applies it to the production database**. Migration `0006` (puzzle ownership and unpublishing) is additive: four nullable columns, an extra allowed status, an index, and an owner backfill from Lab drafts. No row is deleted, and existing puzzles stay exactly as they are. Before deploying it:
+
+1. Take a database backup (or confirm the provider's point-in-time recovery).
+2. Deploy. The log shows the upgrade from `0005` to `0006`, then the seed (all outcomes `unchanged` or `created`).
+3. Check `/api/health`: `database.migration_revision` should be `0006`.
+
+**Rolling back the code** to a commit before `0006` is safe for the schema (the older code ignores the new columns), with one caveat: the older seed republishes any built-in puzzle that is not `published`. If an operator has unpublished one, set `SKIP_SEED=1` for the older code. See [mystery-lab.md, section 11](mystery-lab.md#11-unpublishing-moderation-and-recovery) for moderation and recovery.
 
 ## What is needed to go live
 

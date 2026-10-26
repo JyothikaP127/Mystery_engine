@@ -28,7 +28,7 @@ logger = logging.getLogger("app.seed")
 
 def seed_puzzles(session: Session, puzzles: tuple[PuzzleContent, ...] = ARENA_PUZZLES) -> dict[str, str]:
     """Upsert and publish every puzzle. The caller commits or rolls back."""
-    return {content.slug: upsert_and_publish(session, content) for content in puzzles}
+    return {content.slug: upsert_and_publish(session, content, keep_unpublished=True) for content in puzzles}
 
 
 def seed_cases(session: Session, cases: tuple[CaseContent, ...] = DETECTIVE_CASES) -> dict[str, str]:

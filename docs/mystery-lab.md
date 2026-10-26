@@ -38,15 +38,15 @@ When `APP_ENV=production` and `LAB_ENABLED=true` (`Settings.lab_public`), the La
 - **Every Lab endpoint needs a valid session** (401 `not_authenticated` otherwise): listing, creating, generating, opening, saving, deleting, validating, previewing, publishing, the editable-puzzle list, key lookup, and claiming. There is no anonymous way to create or publish anything.
 - **Edit keys only claim.** A keyed draft left over from Phase 5 (or made on a development server) can be claimed into the signed-in account with its key (`POST /drafts/{id}/claim`, plus the CSRF token). Until then its key opens nothing, not even for a signed-in user, and once claimed the key stops working entirely. The Lab page lists such keys for claiming only.
 - **Ownership** is unchanged: every draft operation checks that the session's account owns the draft, and anything else looks like an unknown draft (404).
-- **Only your own puzzles** can be opened with "Edit a published puzzle" or given a new version: those published from one of your account's drafts. Copying anyone else's puzzle returns 404, as for an unknown slug; it would reveal the formal constraints and, through validation, the solution. Reusing someone else's slug is a publish blocker. `GET /api/lab/editable-puzzles` lists the puzzles you may open.
-- **Quotas** per account (`app/services/lab_limits.py`). Exceeding one returns 429 `lab_limit_reached` with `Retry-After`:
+- **Only your own puzzles** can be opened with "Edit a published puzzle", given a new version, or [unpublished](#11-unpublishing-moderation-and-recovery). A puzzle belongs to the account whose draft first published it (`puzzles.owner_id`, migration `0006`); deleting that draft does not change this. Copying anyone else's puzzle returns 404, as for an unknown slug; it would reveal the formal constraints and, through validation, the solution. Reusing someone else's slug is a publish blocker. `GET /api/lab/editable-puzzles` lists the puzzles you may open.
+- **Quotas** per account and for all accounts together (`app/services/lab_limits.py`). The site-wide column bounds what many accounts can add up to on a small server, at the price that one abuser can use it up for everyone (the rest of the site is unaffected). Exceeding either returns 429 `lab_limit_reached` with `Retry-After`:
 
-  | Action | Per account | Window |
-  |---|---|---|
-  | New drafts (blank, copied, generated) | 60 | 1 hour |
-  | Validations and publish attempts | 120 | 1 hour |
-  | Generations | 10 | 1 hour |
-  | Successful publications | 10 | 1 day |
+  | Action | Per account | All accounts | Window |
+  |---|---|---|---|
+  | New drafts (blank, copied, generated) | 60 | 600 | 1 hour |
+  | Validations and publish attempts | 120 | 600 | 1 hour |
+  | Generations | 10 | 60 | 1 hour |
+  | Successful publications | 10 | 100 | 1 day |
 
 - **At most 100 drafts per account** (422 `draft_limit_reached`, also on claim). Deleting drafts frees space.
 - **In every environment**, at most 2 solver runs (validate, publish, generate) at once per process; another request gets 503 `lab_busy` with `Retry-After: 5` instead of waiting.
@@ -202,6 +202,7 @@ All endpoints are under `/api/lab`. Operations on a keyed draft need `X-Lab-Toke
 | `GET /editable-puzzles` | Published Arena puzzles you may open as a draft (in production: only your own) |
 | `POST /drafts/from-puzzle/{slug}` | New draft from a published Arena puzzle (in production: only your own) |
 | `POST /generate` | Generate a candidate puzzle as a new draft, with a generation report |
+| `POST /published/{slug}/unpublish` | Signed in, with the CSRF token: take your own published puzzle out of the Arena ([section 11](#11-unpublishing-moderation-and-recovery)) |
 
 **Privacy.**
 - Lab responses exist only under `/api/lab`.
@@ -246,8 +247,40 @@ The frontend Lab fixtures (`frontend/src/test/fixtures/lab/`) were captured from
 
 ## 10. Limitations
 
-- **Access:** outside production, anyone can publish through a keyed draft and republish any Arena puzzle (trusted use). In production the [public rules](#public-lab-in-production) apply, but there is no moderation or unpublish action, and no roles (such as "editor") yet. See [`security.md`](security.md#remaining-risks-and-unverified-areas).
+- **Access:** outside production, anyone can publish through a keyed draft and republish any Arena puzzle (trusted use). In production the [signed-in rules](#public-lab-in-production) apply. Owners can unpublish their own puzzles and operators any Arena puzzle ([section 11](#11-unpublishing-moderation-and-recovery)), but there is no review queue or report button, and no roles (such as "editor"). See [`security.md`](security.md#remaining-risks-and-unverified-areas).
 - **Puzzle model:** only the solver's grid model is supported (equal category sizes, one item per row per category). Cases (Phase 4) are authored in code, not in the Lab.
 - **Text vs. logic:** clue text isn't checked against the formal constraints. The author must make them match.
 - **Generator scope:** the generator uses fixed vocabulary and only `same`, `different`, `before`, `adjacent`, and `offset` clues. It does not produce claims or truth-count puzzles.
 - **No collaboration:** there's no draft history beyond the current revision, and no collaborative editing.
+
+## 11. Unpublishing, moderation, and recovery
+
+**What "unpublished" means.** The puzzle's `status` becomes `unpublished` (migration `0006`). Every public API stops serving it at once: the Arena list, the puzzle page, answer checks, and hints all answer 404, and Arena responses carry `Cache-Control: no-cache`, so browsers and proxies revalidate instead of serving a stale copy. **Nothing is deleted**: its versions, recorded attempts, players' saved progress, and the draft stay. The puzzle records who unpublished it (`unpublished_by_id`; empty for an operator), when, and why. Only Arena puzzles can be unpublished; detective cases are content in code.
+
+**Owner.** In the Lab editor's Publish tab, **Unpublish** (with a confirmation) calls `POST /api/lab/published/{slug}/unpublish`.
+- It needs a signed-in session and the CSRF token, and is refused cross-site (origin check).
+- Only the puzzle's owner can do it. Anyone else, and any built-in, case, ownerless, or unknown slug, gets the same 404.
+- Repeating it is safe: `already_unpublished`, nothing changes.
+- To restore it, publish the draft again. It goes through the normal UNIQUE-only gate and comes back as `republished`.
+
+**Drafts and accounts.**
+- **Deleting the draft** that published a puzzle leaves the puzzle published and still owned; the owner can still unpublish it, or copy it into a new draft.
+- **Deleting the account** leaves its published puzzles published and ownerless (`owner_id` becomes empty). Only an operator can then unpublish them.
+
+**Operator (no SQL needed).** From `backend/`, with the target database configured (`DATABASE_URL`):
+
+```powershell
+python -m app.moderation show <slug>
+python -m app.moderation list-unpublished
+python -m app.moderation unpublish <slug> --reason "Why" --yes   # without --yes it only describes the change
+python -m app.moderation restore <slug> --yes                     # republishes the same version through the UNIQUE gate
+```
+
+Seeding (which runs on every start) never republishes an unpublished puzzle, so an operator's decision survives restarts and deploys, including for built-in puzzles.
+
+**Recovery procedure.**
+1. **Accidental or malicious publication:** ask the owner to unpublish it, or unpublish it yourself with `python -m app.moderation unpublish <slug> --reason "…" --yes`. Check with `show`, and that `/api/arena/puzzles/<slug>` returns 404.
+2. **Abuse from one account:** unpublish its puzzles as above. There is no account suspension command yet; setting `LAB_ENABLED=false` (it restarts the service) turns the whole Lab off without touching published content.
+3. **Generation or validation misbehaving** (slow or stuck solver runs): the per-process solver cap (2 runs) and the quotas limit the damage; `LAB_ENABLED=false` stops it entirely.
+4. **Restoring something unpublished by mistake:** `python -m app.moderation restore <slug> --yes`, or the owner publishes the draft again.
+5. **Rolling the code back past migration `0006`:** older code's seed republishes any built-in puzzle that is not `published`. If an operator has unpublished a built-in puzzle, start the older code with `SKIP_SEED=1`, or restore that puzzle first. Downgrading the schema (`alembic downgrade 0005`) keeps unpublished puzzles hidden (as `draft`) and drops the ownership and audit columns. Do not do this without a backup.

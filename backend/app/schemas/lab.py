@@ -78,6 +78,8 @@ class DraftOut(_Model):
     updated_at: datetime
     access: Literal["account", "edit_key"] = Field(
         description="account: owned by the signed-in user; edit_key: an unowned draft opened with its key.")
+    published_live: bool = Field(
+        default=False, description="True while the puzzle this draft published is live in the Arena.")
 
 
 class DraftCreated(_Model):
@@ -130,6 +132,12 @@ class PublishResponse(_Model):
     slug: str
     version: int
     outcome: Literal["created", "new_version", "unchanged", "republished"]
+    message: str
+
+
+class UnpublishResponse(_Model):
+    slug: str
+    outcome: Literal["unpublished", "already_unpublished"]
     message: str
 
 

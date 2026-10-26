@@ -49,6 +49,7 @@ def main() -> None:
         "LOG_LEVEL": "WARNING",
         # Many test accounts come from one address; sign-in failure limits keep their defaults.
         "AUTH_MAX_REGISTRATIONS_PER_CLIENT": "500",
+        "AUTH_MAX_REGISTRATIONS_TOTAL": "5000",
     })
 
     import start  # scripts/start.py

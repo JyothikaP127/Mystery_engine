@@ -18,6 +18,7 @@ It will have three connected experiences:
 
 - **Home page:** featured puzzles and cases (real data from the list APIs, one per difficulty first) with links to open them, and graceful loading, empty, and error states per section. Diagnostics moved to **System status** (`/status`, linked from the footer).
 - **Mystery Lab for signed-in authors:** in production every Lab call needs a session; edit keys can only claim legacy drafts; only your own puzzles can be updated; per-account quotas. `LAB_ENABLED` still defaults to off ([rules](docs/mystery-lab.md#public-lab-in-production)).
+- **Unpublishing and moderation:** owners can unpublish their own Arena puzzles from the Lab editor (nothing is deleted; publishing again restores it), and operators use `python -m app.moderation` instead of SQL. Ownership now lives on the puzzle (migration `0006`, applied automatically on start). Site-wide caps on registrations and Lab work limit abuse even from forged client addresses ([moderation and recovery](docs/mystery-lab.md#11-unpublishing-moderation-and-recovery)).
 - **Content:** 10 new Arena puzzles (14 in total) and 5 new detective cases (8 in total), each verified by the solver and an independent brute-force check ([`docs/arena.md`](docs/arena.md), [`docs/detective-mysteries.md`](docs/detective-mysteries.md)).
 
 ### Phase 7: end-to-end tests, security review, deployment readiness
@@ -273,6 +274,7 @@ code .env                      # set DB_PASSWORD to the app role password
 | `TEST_DB_NAME` | Disposable database for integration tests, using the same credentials. The name **must end in `_test`**; the tests refuse to run otherwise because they empty it. |
 | `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API (exact origins; `*` is rejected because sessions use cookies). Also used to refuse writes from other sites. |
 | `LAB_ENABLED` | Turns the Mystery Lab on or off. When unset, it's on except in production. In production it is then for signed-in accounts only, with quotas. |
+| `AUTH_MAX_REGISTRATIONS_TOTAL` | Registrations per hour from all clients together (default 100). |
 | `SESSION_*`, `AUTH_*` | Optional session lifetime, cookie, and rate-limit settings. The defaults suit local development; see [`docs/accounts.md`](docs/accounts.md#configuration). |
 | `APP_ENV` | `development`, `test`, or `production`. Production disables `/api/docs`. |
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, or `ERROR`. |

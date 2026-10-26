@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import Player
+from app.api.deps import Player, revalidate
 from app.db.session import get_db
 from app.schemas.arena import (
     CheckRequest,
@@ -18,7 +18,7 @@ from app.schemas.arena import (
 )
 from app.services import arena, progress
 
-router = APIRouter(prefix="/arena", tags=["arena"])
+router = APIRouter(prefix="/arena", tags=["arena"], dependencies=[Depends(revalidate)])
 
 SlugPath = Annotated[str, Path(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=80,
                                description="Puzzle slug, e.g. garden-party")]

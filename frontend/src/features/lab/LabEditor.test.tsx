@@ -205,7 +205,7 @@ describe("Lab editor: validation, preview, publishing", () => {
 
   it("publishes an eligible revision", async () => {
     const user = userEvent.setup();
-    const published = { ...draft, published_slug: "garden-draft", published_version: 1 };
+    const published = { ...draft, published_slug: "garden-draft", published_version: 1, published_live: true };
     const { requests } = await openEditor({
       [VALIDATE]: () => json(asRevision(unique, 1)),
       [PUBLISH]: () => json({ slug: "garden-draft", version: 1, outcome: "created", message: "Published as a new Arena puzzle." }),

@@ -12,7 +12,7 @@ SETTINGS_ENV_VARS = [
     "APP_ENV", "LOG_LEVEL", "CORS_ORIGINS", "DATABASE_URL", "LAB_ENABLED",
     "DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_CONNECT_TIMEOUT",
     "SESSION_COOKIE_NAME", "SESSION_TTL_HOURS", "SESSION_COOKIE_SECURE", "SESSION_COOKIE_SAMESITE",
-    "AUTH_WINDOW_MINUTES", "AUTH_MAX_FAILURES_PER_ACCOUNT", "AUTH_MAX_FAILURES_PER_CLIENT",
+    "AUTH_WINDOW_MINUTES", "AUTH_MAX_FAILURES_PER_ACCOUNT", "AUTH_MAX_FAILURES_PER_CLIENT", "AUTH_MAX_REGISTRATIONS_TOTAL",
     "AUTH_MAX_REGISTRATIONS_PER_CLIENT", "FRONTEND_DIST",
 ]
 
@@ -28,6 +28,9 @@ def make_settings(**overrides) -> Settings:
     """Settings that never read backend/.env."""
     values = {
         "app_env": "test",
+        # Generous, so the many accounts the suite registers never share-limit
+        # each other; tests/accounts/test_limits_and_deletion.py tests the cap.
+        "auth_max_registrations_total": 1000000,
         "db_host": "127.0.0.1",
         "db_name": "mystery_engine_test",
         "db_user": "tester",

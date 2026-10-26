@@ -109,3 +109,48 @@ def test_health_against_real_postgres(migrated_database):
     body = response.json()
     assert body["status"] == "ok"
     assert body["database"]["migration_revision"] == _head()
+
+
+@requires_postgres
+@pytest.mark.integration
+def test_0006_backfills_owners_and_downgrades_without_republishing():
+    """0006 gives a puzzle the single account whose drafts published it, and its
+    downgrade keeps unpublished puzzles hidden (as drafts), never live."""
+    config = _alembic_config(TEST_DATABASE_URL)
+    command.downgrade(config, "base")
+    command.upgrade(config, "0005")
+    engine = create_engine(TEST_DATABASE_URL)
+    puzzle = ("INSERT INTO puzzles (slug, title, summary, instructions, difficulty, puzzle_type, status, kind) "
+              "VALUES (:slug, 't', 's', 'i', 'easy', 'grid', 'draft', 'arena') RETURNING id")
+    draft = ("INSERT INTO lab_drafts (id, owner_id, title, content, published_puzzle_id) "
+             "VALUES (:id, :owner, 't', '{}', :pid)")
+    try:
+        with engine.begin() as conn:
+            for uid in ("u-1", "u-2"):
+                conn.execute(text("INSERT INTO users (id, email, password_hash, display_name) "
+                                  "VALUES (:id, :email, 'x', 'n')"), {"id": uid, "email": f"{uid}@example.test"})
+            solo = conn.execute(text(puzzle), {"slug": "solo-owner"}).scalar_one()
+            shared = conn.execute(text(puzzle), {"slug": "two-owners"}).scalar_one()
+            conn.execute(text(puzzle), {"slug": "never-from-lab"})
+            for i, (owner, pid) in enumerate([("u-1", solo), ("u-1", solo), ("u-1", shared), ("u-2", shared)]):
+                conn.execute(text(draft), {"id": f"00000000-0000-4000-8000-00000000000{i}", "owner": owner,
+                                           "pid": pid})
+        command.upgrade(config, "0006")
+        with engine.begin() as conn:
+            owners = dict(conn.execute(text("SELECT slug, owner_id FROM puzzles")).all())
+            assert owners == {"solo-owner": "u-1", "two-owners": None, "never-from-lab": None}
+            # An unpublished puzzle needs a version it was published at.
+            conn.execute(text(
+                "INSERT INTO puzzle_versions (puzzle_id, version, schema_version, definition, clues, solution, "
+                "content_hash, validation_status, validation_stats, validated_at) "
+                "VALUES (:pid, 1, 1, '{}', '[]', '{}', :hash, 'UNIQUE', '{}', now())"), {"pid": solo, "hash": "0" * 64})
+            conn.execute(text("UPDATE puzzles SET status = 'unpublished', published_version = 1, unpublished_at = now() "
+                              "WHERE slug = 'solo-owner'"))
+        command.downgrade(config, "0005")
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT status FROM puzzles WHERE slug = 'solo-owner'")).scalar_one() == "draft"
+            assert conn.execute(text("SELECT count(*) FROM puzzles")).scalar_one() == 3  # nothing deleted
+            assert conn.execute(text("SELECT count(*) FROM lab_drafts")).scalar_one() == 4
+    finally:
+        engine.dispose()
+        command.downgrade(config, "base")

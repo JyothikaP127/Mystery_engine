@@ -181,6 +181,40 @@ test.describe("4 and 8. Mystery Lab publishing, then account deletion", () => {
   });
 });
 
+test.describe("9. Unpublishing your own puzzle", () => {
+  test("the owner takes a puzzle out of the Arena and can restore it; nobody else can", async ({ page, browser }) => {
+    await register(page, "unpublisher");
+    const generated = (await api(page, "POST", "/api/lab/generate", { seed: 11, size: 3, categories: 2 })).body.draft;
+    const slug = `e2e-unpub-${Date.now()}`;
+    const content = { ...generated.content, slug, summary: "Unpublish journey.", instructions: "Solve it." };
+    const saved = (await api(page, "PUT", `/api/lab/drafts/${generated.id}`, { revision: generated.revision, content })).body;
+    expect((await api(page, "POST", `/api/lab/drafts/${saved.id}/publish`, { revision: saved.revision })).status).toBe(200);
+
+    const other = await newDevice(browser);
+    await register(other.page, "not-owner");
+    expect((await api(other.page, "POST", `/api/lab/published/${slug}/unpublish`)).status).toBe(404);
+    expect((await api(other.page, "GET", `/api/arena/puzzles/${slug}`)).status).toBe(200);
+
+    await page.goto(`/lab/${saved.id}`);
+    await page.getByRole("tab", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Unpublish", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "Unpublish puzzle" }).getByRole("button", { name: "Unpublish" }).click();
+    await expect(page.getByText(/It no longer appears in the Arena/)).toBeVisible();
+
+    expect((await api(other.page, "GET", `/api/arena/puzzles/${slug}`)).status).toBe(404);
+    const listed = (await api(other.page, "GET", "/api/arena/puzzles?limit=50")).body.items.map((p: { slug: string }) => p.slug);
+    expect(listed).not.toContain(slug);
+    await other.page.goto(`/arena/${slug}`);
+    await expect(other.page.getByRole("main")).toContainText(/not found|no published puzzle|doesn't exist|does not exist/i);
+
+    // Publishing the draft again restores it.
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.getByText(/is live again/)).toBeVisible();
+    expect((await api(other.page, "GET", `/api/arena/puzzles/${slug}`)).status).toBe(200);
+    await other.context.close();
+  });
+});
+
 test.describe("5. Privacy between accounts", () => {
   test("another account cannot see progress, notes, or drafts", async ({ page, browser }) => {
     await register(page, "owner");

@@ -8,6 +8,7 @@ import {
   getDraft,
   previewDraft,
   publishDraft,
+  unpublishPuzzle,
   saveDraft,
   validateDraft,
   type Draft,
@@ -105,11 +106,11 @@ function Workspace({ initial, token }: { initial: Draft; token: string | undefin
   const [saved, setSaved] = useState<Draft>(initial);
   const [content, setContent] = useState<LabContent>(() => clone(initial.content));
   const [tab, setTab] = useState<TabId>("details");
-  const [busy, setBusy] = useState<"save" | "validate" | "publish" | "delete" | null>(null);
+  const [busy, setBusy] = useState<"save" | "validate" | "publish" | "unpublish" | "delete" | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [report, setReport] = useState<ValidationReport | null>(null);
   const [preview, setPreview] = useState<{ revision: number; data: PuzzleDetail } | { revision: number; error: string } | null>(null);
-  const [confirm, setConfirm] = useState<"discard" | "delete" | null>(null);
+  const [confirm, setConfirm] = useState<"discard" | "delete" | "unpublish" | null>(null);
 
   const dirty = JSON.stringify(content) !== JSON.stringify(saved.content);
   const incomplete = incompleteFields(content);
@@ -196,6 +197,22 @@ function Workspace({ initial, token }: { initial: Draft; token: string | undefin
     }
   };
 
+  const unpublish = async () => {
+    if (!saved.published_slug) return;
+    setConfirm(null);
+    setBusy("unpublish");
+    setNotice(null);
+    try {
+      const r = await unpublishPuzzle(saved.published_slug);
+      setSaved(await getDraft(saved.id, token));
+      setNotice({ tone: "good", text: r.message });
+    } catch (e) {
+      setNotice({ tone: "bad", text: `${message(e, "The puzzle could not be unpublished.")} It is still published.` });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const discard = () => {
     setContent(clone(saved.content));
     setConfirm(null);
@@ -262,15 +279,25 @@ function Workspace({ initial, token }: { initial: Draft; token: string | undefin
       )}
 
       {confirm && (
-        <div role="alertdialog" aria-label={confirm === "discard" ? "Discard changes" : "Delete draft"} className="mt-4 rounded-sm border border-evidence/60 p-4 text-sm text-paper">
+        <div
+          role="alertdialog"
+          aria-label={confirm === "discard" ? "Discard changes" : confirm === "delete" ? "Delete draft" : "Unpublish puzzle"}
+          className="mt-4 rounded-sm border border-evidence/60 p-4 text-sm text-paper"
+        >
           <p>
             {confirm === "discard"
               ? "Discard all unsaved changes and go back to the last saved revision?"
-              : "Delete this draft? Anything already published stays in the Arena."}
+              : confirm === "delete"
+                ? "Delete this draft? Anything already published stays in the Arena, and you can still unpublish it."
+                : "Take this puzzle out of the Arena? Players will no longer see it. Nothing is deleted, and publishing the draft again restores it."}
           </p>
           <div className="mt-3 flex gap-2">
-            <button type="button" className={secondaryButton} onClick={() => (confirm === "discard" ? discard() : void remove())}>
-              {confirm === "discard" ? "Discard" : "Delete"}
+            <button
+              type="button"
+              className={secondaryButton}
+              onClick={() => (confirm === "discard" ? discard() : confirm === "delete" ? void remove() : void unpublish())}
+            >
+              {confirm === "discard" ? "Discard" : confirm === "delete" ? "Delete" : "Unpublish"}
             </button>
             <button type="button" className={smallButton} onClick={() => setConfirm(null)}>
               Cancel
@@ -367,10 +394,23 @@ function Workspace({ initial, token }: { initial: Draft; token: string | undefin
             <button type="button" className={primaryButton} disabled={!eligible || busy !== null} onClick={() => void publish()}>
               {busy === "publish" ? "Publishing…" : "Publish"}
             </button>
-            {saved.published_slug && (
+            {saved.published_slug && saved.published_live !== false && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-paper-muted">
+                  Currently published: <Link className="text-brass underline" to={`/arena/${saved.published_slug}`}>{saved.published_slug}</Link> (version{" "}
+                  {saved.published_version}).
+                </p>
+                {saved.access === "account" && (
+                  <button type="button" className={smallButton} disabled={busy !== null} onClick={() => setConfirm("unpublish")}>
+                    {busy === "unpublish" ? "Unpublishing…" : "Unpublish"}
+                  </button>
+                )}
+              </div>
+            )}
+            {saved.published_slug && saved.published_live === false && (
               <p className="text-sm text-paper-muted">
-                Currently published: <Link className="text-brass underline" to={`/arena/${saved.published_slug}`}>{saved.published_slug}</Link> (version{" "}
-                {saved.published_version}).
+                <span className="font-mono text-xs uppercase tracking-wider text-brass">Unpublished</span>: {saved.published_slug} (version{" "}
+                {saved.published_version}) is not in the Arena. Publish again to restore it.
               </p>
             )}
           </section>

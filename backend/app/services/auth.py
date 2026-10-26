@@ -226,6 +226,11 @@ def register(db: Session, settings: Settings, *, email: str, password: str, disp
     db.commit()  # counted even when the request is rejected below
     if count > settings.auth_max_registrations_per_client:
         raise _too_many(_retry_after(started, REGISTRATION_WINDOW))
+    # The site-wide cap does not trust the client address at all.
+    count, started = _hit(db, bucket_key("register-all", "all"), REGISTRATION_WINDOW)
+    db.commit()
+    if count > settings.auth_max_registrations_total:
+        raise _too_many(_retry_after(started, REGISTRATION_WINDOW))
 
     email = normalize_email(email)
     name, name_problem = clean_display_name(display_name)

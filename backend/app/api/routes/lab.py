@@ -43,6 +43,7 @@ from app.schemas.lab import (
     LookupResponse,
     PublishRequest,
     PublishResponse,
+    UnpublishResponse,
     UpdateRequest,
     ValidationReport,
 )
@@ -199,6 +200,14 @@ def publish(draft_id: DraftId, body: PublishRequest, request: Request, db: DbSes
         except AppError:
             guard.release(quota)  # only publications that happen count toward the daily limit
             raise
+
+
+@router.post("/published/{slug}/unpublish", response_model=UnpublishResponse,
+             responses={**_errors, 401: {"model": ErrorResponse}}, summary="Unpublish one of your puzzles")
+def unpublish(slug: SlugPath, db: DbSession, user: CurrentUser) -> UnpublishResponse:
+    """Removes your own published Arena puzzle from every public API. Signed in, with the CSRF token;
+    any puzzle that is not yours answers 404. Safe to repeat. Publish the draft again to restore it."""
+    return lab.unpublish(db, slug, user.id)
 
 
 @router.get("/editable-puzzles", response_model=PuzzleList, summary="Published puzzles you may open as a draft")

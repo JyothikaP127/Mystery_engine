@@ -100,6 +100,7 @@ def test_anonymous_visitors_get_401_from_every_lab_endpoint(browser, engine):
     legacy_id, key = _legacy_keyed_draft(engine, "anon-legacy")
     before = _draft_count(engine)
     anon = browser()
+    tried: set[tuple[str, str]] = set()
     for draft_id, headers in ((owned["id"], {}), (legacy_id, {"X-Lab-Token": key})):
         path = f"/api/lab/drafts/{draft_id}"
         for method, url, body in (
@@ -110,12 +111,18 @@ def test_anonymous_visitors_get_401_from_every_lab_endpoint(browser, engine):
             ("get", path, None), ("put", path, {"revision": 1, "content": owned["content"]}),
             ("delete", path, None), ("post", f"{path}/validate", None), ("get", f"{path}/preview", None),
             ("post", f"{path}/publish", {"revision": 1}), ("post", f"{path}/claim", None),
+            ("post", "/api/lab/published/garden-party/unpublish", None),
         ):
+            tried.add((method.upper(), url.replace(draft_id, "{draft_id}").replace("garden-party", "{slug}")))
             r = anon.request(method, url, json=body, headers=headers)
             assert r.status_code == 401, (method, url, r.status_code)
             assert r.json()["error"]["code"] == "not_authenticated"
             assert "content" not in r.text and "token" not in r.json()
     assert _draft_count(engine) == before  # nothing was created or deleted
+    # Every Lab operation the API offers was tried, so a new endpoint cannot be missed.
+    offered = {(m.upper(), p) for p, ops in anon.app.openapi()["paths"].items() if p.startswith("/api/lab")
+               for m in ops}
+    assert tried == offered, offered ^ tried
     assert owner.client.get(f"/api/lab/drafts/{owned['id']}").status_code == 200
 
 
@@ -219,6 +226,9 @@ def test_validation_reports_and_solutions_stay_with_the_author(browser):
     assert bob.client.put(path, json={"revision": 1, "content": draft["content"]}, headers=bob.h).status_code == 404
     assert bob.client.post(f"{path}/publish", json={"revision": 1}, headers=bob.h).status_code == 404
     assert bob.client.post(f"{path}/claim", headers=bob.h).status_code == 404
+    assert bob.client.get(f"{path}/preview").status_code == 404
+    assert bob.client.delete(path, headers=bob.h).status_code == 404
+    assert alice.client.get(path).status_code == 200  # still Alice's, untouched
     _publish(alice.client, draft, alice.h)
     public = browser().get("/api/arena/puzzles/private-solution")
     assert public.status_code == 200
@@ -237,6 +247,24 @@ def test_draft_creation_is_limited_per_account(browser, monkeypatch):
     assert int(r.headers["Retry-After"]) > 0
     other = register(browser())
     assert _create(other.client, other.h).status_code == 201  # per account, not global
+
+
+def test_many_accounts_cannot_exceed_the_site_wide_quotas(browser, monkeypatch):
+    monkeypatch.setitem(lab_limits.QUOTAS, "create", lab_limits.Quota(100, lab_limits.HOUR, total=2))
+    monkeypatch.setitem(lab_limits.QUOTAS, "generate", lab_limits.Quota(100, lab_limits.HOUR, total=1))
+    accounts = [register(browser()) for _ in range(3)]
+    assert [_create(a.client, a.h).status_code for a in accounts] == [201, 201, 429]
+    r = _create(accounts[2].client, accounts[2].h)
+    assert r.status_code == 429 and "for everyone" in r.json()["error"]["message"]
+    monkeypatch.setitem(lab_limits.QUOTAS, "create", lab_limits.Quota(100, lab_limits.HOUR))
+    body = {"size": 3, "categories": 2, "seed": 4}
+    assert accounts[0].client.post("/api/lab/generate", json=body, headers=accounts[0].h).status_code == 201
+    assert accounts[1].client.post("/api/lab/generate", json=body, headers=accounts[1].h).status_code == 429
+
+
+def test_the_shipped_quotas_have_site_wide_caps():
+    for action, quota in lab_limits.QUOTAS.items():
+        assert quota.total is not None and quota.total >= quota.per_account, action
 
 
 def test_parallel_requests_cannot_exceed_a_quota(browser, monkeypatch):

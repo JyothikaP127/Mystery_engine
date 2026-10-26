@@ -13,14 +13,21 @@ its edit key. Both failures look exactly like an unknown draft (404).
 
 Public (production) rules, ``public=True``: publishing needs an account, and
 an existing puzzle can be copied into a draft or given a new version only by
-the account that published it. Copying exposes the formal constraints (and
-validation then the solution), which the public Arena API never reveals.
+the account that owns it (``puzzles.owner_id``: the account whose draft first
+published it). Copying exposes the formal constraints (and validation then
+the solution), which the public Arena API never reveals.
+
+Ownership lives on the puzzle, so deleting the draft that published it keeps
+it; deleting the account leaves the puzzle ownerless (only an operator can
+then unpublish it: app/moderation.py). Owners can unpublish (``unpublish``)
+and publish again from a draft.
 """
 
 from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import secrets
 import uuid
 from datetime import UTC, datetime
@@ -42,6 +49,7 @@ from app.schemas.lab import (
     LabDraftContent,
     PublishResponse,
     SolverReport,
+    UnpublishResponse,
     ValidationReport,
     ValidationSummary,
 )
@@ -52,6 +60,8 @@ from solver import SolverLimits, Status, parse_puzzle, solve, validate_puzzle, v
 # Every Lab validation is bounded. Two solutions are enough to tell UNIQUE
 # from MULTIPLE; a search that hits a limit is reported as UNVERIFIED.
 LAB_LIMITS = SolverLimits(max_solutions=2, max_nodes=200_000, max_time_ms=5_000, max_trace_entries=20_000)
+
+logger = logging.getLogger(__name__)
 
 
 # -------------------------------------------------------------------- tokens
@@ -88,11 +98,10 @@ def _load(session: Session, draft_id: str, token: str | None, user_id: str | Non
 
 
 def own_published_ids(session: Session, user_id: str | None) -> set[int]:
-    """Puzzles published from this account's drafts."""
+    """Arena puzzles this account owns (first published from one of its drafts)."""
     if user_id is None:
         return set()
-    return set(session.scalars(select(LabDraft.published_puzzle_id).where(
-        LabDraft.owner_id == user_id, LabDraft.published_puzzle_id.is_not(None))).all())
+    return set(session.scalars(select(Puzzle.id).where(Puzzle.owner_id == user_id, Puzzle.kind == "arena")).all())
 
 
 def sign_in_to_publish() -> AppError:
@@ -196,6 +205,12 @@ def _slug_of(session: Session, puzzle_id: int | None) -> str | None:
     return session.scalar(select(Puzzle.slug).where(Puzzle.id == puzzle_id))
 
 
+def _is_live(session: Session, puzzle_id: int | None) -> bool:
+    if puzzle_id is None:
+        return False
+    return session.scalar(select(Puzzle.status).where(Puzzle.id == puzzle_id)) == "published"
+
+
 def to_out(session: Session, draft: LabDraft) -> DraftOut:
     return DraftOut(
         id=draft.id, revision=draft.revision, origin=draft.origin,
@@ -204,6 +219,7 @@ def to_out(session: Session, draft: LabDraft) -> DraftOut:
         published_slug=_slug_of(session, draft.published_puzzle_id), published_version=draft.published_version,
         based_on_slug=_slug_of(session, draft.base_puzzle_id), updated_at=draft.updated_at,
         access="account" if draft.owner_id else "edit_key",
+        published_live=_is_live(session, draft.published_puzzle_id),
     )
 
 
@@ -543,6 +559,8 @@ def publish(session: Session, draft_id: str, token: str | None, revision: int,
         session.rollback()  # nothing from this attempt is kept; the draft is unchanged
         raise AppError(422, "publish_refused", "Publishing was refused.", {"blockers": [str(exc)]}) from None
 
+    if outcome == "created":
+        puzzle.owner_id = draft.owner_id  # the first publisher owns it (None for keyed drafts outside production)
     draft.published_puzzle_id = puzzle.id
     draft.published_version = version.version
     draft.base_puzzle_id = draft.base_puzzle_id or puzzle.id
@@ -557,3 +575,36 @@ def publish(session: Session, draft_id: str, token: str | None, revision: int,
     }
     return PublishResponse(slug=content.slug, version=version.version, outcome=outcome, message=messages[outcome])
 
+
+
+# ----------------------------------------------------------------- unpublish
+
+
+def unpublish(session: Session, slug: str, user_id: str) -> UnpublishResponse:
+    """Take one of the caller's own Arena puzzles out of every public API.
+
+    Only the owner may do this; any other puzzle (someone else's, a built-in
+    one, a case puzzle, or an unknown slug) looks like an unknown slug (404).
+    Nothing is deleted: versions, attempts, and saved progress stay, and the
+    latest unpublish is recorded on the puzzle. Repeating it changes nothing.
+    Publishing again from a draft restores it.
+    """
+    puzzle = session.scalars(select(Puzzle).where(Puzzle.slug == slug, Puzzle.kind == "arena")
+                             .with_for_update()).one_or_none()
+    if (puzzle is None or puzzle.owner_id is None or not hmac.compare_digest(puzzle.owner_id, user_id)
+            or puzzle.status not in ("published", "unpublished")):
+        session.rollback()
+        raise AppError(404, "puzzle_not_found", "No published puzzle of yours has that name.")
+    if puzzle.status == "unpublished":
+        session.rollback()
+        return UnpublishResponse(slug=slug, outcome="already_unpublished",
+                                 message="This puzzle was already unpublished.")
+    puzzle.status = "unpublished"
+    puzzle.unpublished_at = datetime.now(UTC)
+    puzzle.unpublished_by_id = user_id
+    puzzle.unpublished_reason = "Unpublished by its owner."
+    session.commit()
+    logger.info("Puzzle %s unpublished by its owner (user %s)", slug, user_id)
+    return UnpublishResponse(slug=slug, outcome="unpublished",
+                             message="Unpublished. It no longer appears in the Arena; publish the draft again to "
+                                     "restore it.")

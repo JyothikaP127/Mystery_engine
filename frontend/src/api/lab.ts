@@ -101,6 +101,8 @@ export interface Draft {
   updated_at: string;
   /** "account": owned by the signed-in user; "edit_key": opened with its edit key. */
   access: "account" | "edit_key";
+  /** True while the puzzle this draft published is live in the Arena. */
+  published_live?: boolean;
 }
 
 export interface DraftSummary {
@@ -205,6 +207,13 @@ export const publishDraft = (id: string, token: string | undefined, revision: nu
     headers: key(token),
     body: { revision },
   });
+
+/** Take one of your own published puzzles out of the Arena (signed in; publish the draft again to restore it). */
+export const unpublishPuzzle = (slug: string) =>
+  requestJson<{ slug: string; outcome: "unpublished" | "already_unpublished"; message: string }>(
+    `/api/lab/published/${encodeURIComponent(slug)}/unpublish`,
+    { method: "POST" },
+  );
 
 /** Published puzzles this visitor may open as a draft (in production: only their own). */
 export const listEditablePuzzles = (signal?: AbortSignal) => requestJson<PuzzleList>("/api/lab/editable-puzzles", { signal });

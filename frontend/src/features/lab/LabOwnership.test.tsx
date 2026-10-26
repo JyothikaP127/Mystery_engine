@@ -6,7 +6,7 @@ import list from "../../test/fixtures/arena/list.json";
 import draft from "../../test/fixtures/lab/draft.json";
 import lookup from "../../test/fixtures/lab/lookup.json";
 import { CSRF, renderApp, signedIn } from "../../test/helpers";
-import { json, mockApi } from "../../test/mockApi";
+import { apiError, json, mockApi } from "../../test/mockApi";
 import { loadKeys, rememberKey } from "./labStore";
 
 const MINE = "GET /api/lab/drafts";
@@ -83,5 +83,68 @@ describe("Mystery Lab when signed in", () => {
       "href",
       `/signin?next=${encodeURIComponent(`/lab/${draft.id}`)}`,
     );
+  });
+});
+
+describe("Unpublishing your own puzzle", () => {
+  const live = { ...owned, published_slug: "garden-draft", published_version: 1, published_live: true };
+  const UNPUBLISH = "POST /api/lab/published/garden-draft/unpublish";
+  const open = async () => {
+    renderApp(`/lab/${draft.id}`, { session: signedIn() });
+    await screen.findByRole("heading", { level: 1, name: draft.content.title });
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Publish" }));
+  };
+
+  it("asks for confirmation, sends the CSRF token, and shows the puzzle as unpublished", async () => {
+    const user = userEvent.setup();
+    const { requests } = mockApi({
+      [`GET /api/lab/drafts/${draft.id}`]: [() => json(live), () => json({ ...live, published_live: false })],
+      [UNPUBLISH]: () =>
+        json({ slug: "garden-draft", outcome: "unpublished", message: "Unpublished. It no longer appears in the Arena; publish the draft again to restore it." }),
+    });
+    await open();
+    expect(screen.getByRole("link", { name: "garden-draft" })).toHaveAttribute("href", "/arena/garden-draft");
+    await user.click(screen.getByRole("button", { name: "Unpublish" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Unpublish puzzle" });
+    expect(dialog).toHaveTextContent("Nothing is deleted");
+    expect(requests.some((r) => r.url.endsWith("/unpublish"))).toBe(false); // not before confirming
+    await user.click(within(dialog).getByRole("button", { name: "Unpublish" }));
+    expect(await screen.findByText(/It no longer appears in the Arena/)).toBeInTheDocument();
+    expect(requests.find((r) => r.url.endsWith("/unpublish"))!.headers["X-CSRF-Token"]).toBe(CSRF);
+    expect(screen.getByText("Unpublished")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Unpublish" })).not.toBeInTheDocument();
+  });
+
+  it("does nothing when cancelled", async () => {
+    const user = userEvent.setup();
+    const { requests } = mockApi({ [`GET /api/lab/drafts/${draft.id}`]: () => json(live) });
+    await open();
+    await user.click(screen.getByRole("button", { name: "Unpublish" }));
+    await user.click(within(screen.getByRole("alertdialog", { name: "Unpublish puzzle" })).getByRole("button", { name: "Cancel" }));
+    expect(requests.some((r) => r.url.endsWith("/unpublish"))).toBe(false);
+  });
+
+  it("explains a refusal and says the puzzle is still published", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      [`GET /api/lab/drafts/${draft.id}`]: () => json(live),
+      [UNPUBLISH]: () => apiError(404, "puzzle_not_found", "No published puzzle of yours has that name."),
+    });
+    await open();
+    await user.click(screen.getByRole("button", { name: "Unpublish" }));
+    await user.click(within(screen.getByRole("alertdialog", { name: "Unpublish puzzle" })).getByRole("button", { name: "Unpublish" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("No published puzzle of yours has that name.");
+    expect(alert).toHaveTextContent("It is still published.");
+  });
+
+  it("offers no unpublish button for drafts opened with an edit key", async () => {
+    rememberKey({ id: draft.id, token: "key-1" });
+    mockApi({ [`GET /api/lab/drafts/${draft.id}`]: () => json({ ...live, access: "edit_key" }) });
+    renderApp(`/lab/${draft.id}`);
+    await screen.findByRole("heading", { level: 1, name: draft.content.title });
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Publish" }));
+    expect(screen.getByRole("link", { name: "garden-draft" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Unpublish" })).not.toBeInTheDocument();
   });
 });

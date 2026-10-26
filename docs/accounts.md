@@ -82,6 +82,7 @@ The counters are rows in PostgreSQL (`auth_rate_limits`), updated with a single 
 | Failed sign-ins for one email address | 5 per 15 minutes (`AUTH_MAX_FAILURES_PER_ACCOUNT`, `AUTH_WINDOW_MINUTES`) | `429 too_many_attempts` with `Retry-After`. Blocks even the correct password until the window ends; a successful sign-in resets this counter. |
 | Failed sign-ins from one client address | 30 per 15 minutes (`AUTH_MAX_FAILURES_PER_CLIENT`) | Same; slows password spraying across many accounts. |
 | Registrations from one client address | 10 per hour (`AUTH_MAX_REGISTRATIONS_PER_CLIENT`) | Same; every attempt counts, including rejected ones. |
+| Registrations from all clients together | 100 per hour (`AUTH_MAX_REGISTRATIONS_TOTAL`) | Same. Does not use the client address, so forged `X-Forwarded-For` headers cannot get around it. |
 | Wrong current password (change password, delete account) | Same as per-account sign-in | Same. |
 
 The "client address" is what uvicorn reports. Behind a reverse proxy, run uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy address>`. Otherwise every request appears to come from the proxy and shares one bucket.
@@ -186,6 +187,7 @@ New settings (all optional; see `backend/.env.example`):
 | `AUTH_MAX_FAILURES_PER_ACCOUNT` | `5` | |
 | `AUTH_MAX_FAILURES_PER_CLIENT` | `30` | |
 | `AUTH_MAX_REGISTRATIONS_PER_CLIENT` | `10` | Per hour. |
+| `AUTH_MAX_REGISTRATIONS_TOTAL` | `100` | Per hour, all clients together. |
 | `CORS_ORIGINS` | `http://localhost:5173` | Exact origins only; `*` is refused. Also used by the origin check. |
 
 There is no session-signing secret to configure: session ids are random and looked up by hash, and CSRF tokens are derived from the session id itself.

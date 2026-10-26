@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     auth_max_failures_per_account: int = Field(default=5, ge=1, le=1000)
     auth_max_failures_per_client: int = Field(default=30, ge=1, le=100000)
     auth_max_registrations_per_client: int = Field(default=10, ge=1, le=100000)
+    # All clients together, per hour. Client addresses can be forged behind a
+    # proxy (see docs/deployment.md), so this caps account creation however
+    # many addresses an abuser claims to have.
+    auth_max_registrations_total: int = Field(default=100, ge=1, le=1000000)
 
     # Optional: serve the built frontend (frontend/dist) from this app, so the
     # site and the API share one origin. Used by the production container.

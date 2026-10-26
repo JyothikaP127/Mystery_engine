@@ -84,6 +84,22 @@ def test_registration_is_rate_limited_per_client(strict_apps):
     assert r.status_code == 429 and "retry-after" in r.headers
 
 
+def test_many_client_addresses_cannot_exceed_the_site_wide_registration_cap(seeded, db_url, engine):
+    """Client addresses can be forged behind a proxy; the site-wide cap does not use them."""
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE auth_rate_limits"))
+    app = create_app(make_settings(database_url=db_url, auth_max_registrations_per_client=1,
+                                   auth_max_registrations_total=3))
+    codes = []
+    for i in range(5):
+        with TestClient(app, client=(f"203.0.113.{i + 1}", 50000)) as c:  # a different address every time
+            codes.append(c.post("/api/auth/register", json={"email": unique_email(), "password": PASSWORD,
+                                                            "display_name": "R"}).status_code)
+    assert codes == [201, 201, 201, 429, 429]
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE auth_rate_limits"))
+
+
 def test_password_change_failures_are_rate_limited(strict_apps, engine):
     w1, _ = strict_apps
     acct = register(w1)

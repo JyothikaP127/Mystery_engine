@@ -158,14 +158,19 @@ def publish_version(puzzle: Puzzle, version: PuzzleVersion) -> None:
     puzzle.status = "published"
 
 
-Outcome = Literal["created", "new_version", "unchanged", "republished"]
+Outcome = Literal["created", "new_version", "unchanged", "republished", "kept_unpublished"]
 
 
-def upsert_and_publish(session: Session, content: PuzzleContent, limits: SolverLimits = PUBLISH_LIMITS) -> Outcome:
+def upsert_and_publish(session: Session, content: PuzzleContent, limits: SolverLimits = PUBLISH_LIMITS, *,
+                       keep_unpublished: bool = False) -> Outcome:
     """Create or update a puzzle from ``content`` and publish it.
 
     Raises PublishError (leaving the caller to roll back) if the content is
     invalid or not proven unique. Never deletes versions or attempts.
+
+    ``keep_unpublished`` (used by seeding): a puzzle that was deliberately
+    unpublished is left exactly as it is, so a restart or deploy never puts
+    it back. The Lab's owner-initiated publish does republish it.
     """
     prepared = prepare(content)
     puzzle = session.scalars(select(Puzzle).where(Puzzle.slug == content.slug).with_for_update()).one_or_none()
@@ -175,6 +180,9 @@ def upsert_and_publish(session: Session, content: PuzzleContent, limits: SolverL
         session.add(puzzle)
     elif puzzle.kind != content.kind:
         raise PublishError(f"{content.slug} already exists as a {puzzle.kind} puzzle")
+    elif keep_unpublished and puzzle.status == "unpublished":
+        logger.info("Kept %s unpublished", puzzle.slug)
+        return "kept_unpublished"
     puzzle.title = content.title
     puzzle.summary = content.summary
     puzzle.instructions = content.instructions
