@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
-import { Logo } from "../components/Logo";
+import { Logo, Wordmark } from "../components/Logo";
 import { useAuth } from "../features/auth/AuthProvider";
 import { useFeatures } from "../features/flags/FeaturesProvider";
 
@@ -46,11 +46,11 @@ export function Layout() {
       >
         Skip to content
       </a>
-      <header className="border-b border-paper/10">
+      <header className="border-b border-paper/10 bg-ink/70">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-brass">
-            <Logo />
-            <span className="font-display text-xl tracking-wide text-paper">Mystery Engine</span>
+          <Link to="/" className="group flex items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-brass">
+            <Logo className="h-8 w-8 text-paper/70 transition-colors group-hover:text-paper" />
+            <Wordmark className="text-lg tracking-[0.18em] text-paper" />
           </Link>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <nav aria-label="Main">
@@ -92,7 +92,13 @@ export function Layout() {
 
       <footer className="border-t border-paper/10">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-5 text-xs text-paper-muted sm:px-6">
-          <p>All cases and characters are fictional. Every answer is checked by a solver, not guessed.</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="flex items-center gap-2">
+              <Logo className="h-5 w-5 text-paper/60" />
+              <Wordmark className="text-sm tracking-[0.16em] text-paper" />
+            </span>
+            <p>All cases and characters are fictional. Every answer is checked by a solver, not guessed.</p>
+          </div>
           <Link
             to="/status"
             className="font-mono uppercase tracking-wider underline-offset-4 hover:text-brass hover:underline focus-visible:outline-2 focus-visible:outline-brass"

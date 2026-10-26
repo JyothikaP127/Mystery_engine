@@ -1,4 +1,4 @@
-"""Mystery Engine constraint solver.
+"""EnigmaVerse constraint solver.
 
 A standalone package: it does not import FastAPI, SQLAlchemy, the web app,
 or any AI service. Typical use::

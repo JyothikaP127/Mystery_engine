@@ -1,4 +1,4 @@
-# Mystery Engine: one container that serves the API and the built frontend
+# EnigmaVerse: one container that serves the API and the built frontend
 # from the same origin. See docs/deployment.md.
 #
 #   docker build -t mystery-engine .

@@ -1,10 +1,11 @@
 # Deployment (Phase 7)
 
-**Status:** Mystery Engine has **not** been deployed. The repository contains a
-tested production configuration (container, start-up command, settings
-checks, Render Blueprint), but no hosting account, production database, or
-domain was available, so nothing is live. [What is needed to go live](#what-is-needed-to-go-live)
-lists the exact missing pieces.
+**Status:** EnigmaVerse (formerly Mystery Engine) runs on Render, deployed by
+the project owner from this configuration; the service keeps its original
+name, `mystery-engine`. This page was first written before anything was live,
+so [What is needed to go live](#what-is-needed-to-go-live) still lists the
+pieces that had to be supplied (hosting account, production database, and
+public origin).
 
 ## Production shape
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useBlocker, useLocation, useNavigate, useParams } from "react-router";
 
+import { useDocumentTitle } from "../../app/DocumentTitle";
 import type { PuzzleDetail } from "../../api/arena";
 import { ApiError } from "../../api/http";
 import {
@@ -47,6 +48,7 @@ export function LabEditor() {
   const viaAccount = !token && auth.status === "authenticated";
   const [state, setState] = useState<{ kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; draft: Draft }>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  useDocumentTitle(state.kind === "ready" && state.draft.content.title ? `${state.draft.content.title} · Mystery Lab` : "Mystery Lab");
 
   useEffect(() => {
     if (auth.status === "loading") return;
@@ -86,7 +88,7 @@ export function LabEditor() {
             </button>
           )}
           {!token && auth.status === "anonymous" && (
-            <Link to={`/signin?next=${encodeURIComponent(`/lab/${id}`)}`} className={`${secondaryButton} mt-3 inline-block`}>
+            <Link to={`/signin?next=${encodeURIComponent(`/lab/${id}`)}`} className={`${secondaryButton} mt-3`}>
               Sign in
             </Link>
           )}

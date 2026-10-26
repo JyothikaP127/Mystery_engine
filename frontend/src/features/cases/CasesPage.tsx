@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 
+import { useDocumentTitle } from "../../app/DocumentTitle";
 import { listCases, type CaseList } from "../../api/cases";
 import { ApiError } from "../../api/http";
 import { secondaryButton } from "../../components/buttons";
@@ -11,6 +12,7 @@ type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: 
 export function CasesPage() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  useDocumentTitle("Detective Cases");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -28,7 +30,7 @@ export function CasesPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <p className="font-mono text-xs uppercase tracking-[0.24em] text-brass">Detective Mysteries</p>
+      <p className="font-mono text-xs uppercase tracking-[0.24em] text-brass">Detective Cases</p>
       <h1 className="mt-3 font-display text-4xl text-paper">Open case files</h1>
       <p className="mt-3 max-w-prose text-paper-muted">
         Original fictional cases. Study the suspects, the evidence and the timeline, then make your accusation. Every

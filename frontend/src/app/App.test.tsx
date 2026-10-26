@@ -12,9 +12,11 @@ describe("App shell", () => {
 
     renderApp();
 
-    expect(screen.getByRole("heading", { level: 1, name: "Mystery Engine" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "EnigmaVerse" })).toBeInTheDocument();
+    expect(screen.getByText("Think deeper. Follow the clues. Solve the impossible.")).toBeInTheDocument();
     expect(screen.getByText(/every solution is proven/i)).toBeInTheDocument();
-    for (const name of ["Logic Puzzle Arena", "Detective Mysteries", "Mystery Lab"]) {
+    expect(screen.getByRole("link", { name: "EnigmaVerse" })).toHaveAttribute("href", "/"); // the header brand
+    for (const name of ["Logic Puzzle Arena", "Detective Cases", "Mystery Lab"]) {
       expect(screen.getByRole("heading", { level: 3, name })).toBeInTheDocument();
     }
     // All three experiences are available from the home page.

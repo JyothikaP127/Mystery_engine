@@ -1,6 +1,9 @@
 import { Link } from "react-router";
 
+import { useDocumentTitle } from "../app/DocumentTitle";
+
 export function NotFoundPage() {
+  useDocumentTitle("Page not found");
   return (
     <div className="mx-auto max-w-5xl px-4 py-20 sm:px-6">
       <p className="font-mono text-xs uppercase tracking-[0.24em] text-evidence">Case not found</p>

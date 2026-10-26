@@ -1,12 +1,25 @@
-/** A magnifying lens over a logic grid: deduction meets investigation. */
-export function Logo({ className = "h-8 w-8" }: { className?: string }) {
+/**
+ * The EnigmaVerse mark: a magnifying lens over a small labyrinth, with a gold
+ * clue at its centre. The lens is gold; the maze takes the text colour
+ * (pass text-ink for a light background). public/favicon.svg is the same
+ * drawing on a navy tile.
+ */
+export function Logo({ className = "h-8 w-8 text-paper/70" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true" fill="none">
-      <rect x="3" y="3" width="16" height="16" rx="1" className="stroke-paper/40" strokeWidth="1.2" />
-      <path d="M8.33 3v16M13.67 3v16M3 8.33h16M3 13.67h16" className="stroke-paper/25" strokeWidth="1" />
-      <circle cx="16" cy="16" r="7.5" className="fill-ink stroke-brass" strokeWidth="2" />
-      <path d="M13 16.2l2.1 2.1 4-4.4" className="stroke-brass" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M21.6 21.6l6.4 6.4" className="stroke-brass" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M7.75 8.25h10.5v9.5h-7.5v-6h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="14.75" cy="14.6" r="1.45" className="fill-brass" />
+      <circle cx="13" cy="13" r="9.5" className="stroke-brass" strokeWidth="2.2" />
+      <path d="M20 20l8.25 8.25" className="stroke-brass" strokeWidth="3.2" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** "ENIGMAVERSE" in the display face. Its accessible name is the plain word "EnigmaVerse". */
+export function Wordmark({ className = "" }: { className?: string }) {
+  return (
+    <span className={`font-display uppercase ${className}`}>
+      Enigma<span className="text-brass">Verse</span>
+    </span>
   );
 }

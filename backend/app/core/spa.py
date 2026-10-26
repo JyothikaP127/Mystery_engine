@@ -23,7 +23,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 # from the registry, where ".js" is often "text/plain". With the nosniff
 # header, browsers then refuse to run the app's scripts.
 _TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
-          ".json": "application/json", ".html": "text/html", ".woff2": "font/woff2", ".png": "image/png"}
+          ".json": "application/json", ".html": "text/html", ".woff2": "font/woff2", ".png": "image/png",
+          ".webmanifest": "application/manifest+json"}
 for _ext, _type in _TYPES.items():
     mimetypes.add_type(_type, _ext)
 

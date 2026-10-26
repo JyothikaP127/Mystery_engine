@@ -50,7 +50,7 @@ export function renderApp(
 export function healthReport(overrides: Partial<HealthReport> = {}): HealthReport {
   return {
     status: "ok",
-    app: { name: "Mystery Engine", version: "0.1.0", environment: "development" },
+    app: { name: "EnigmaVerse", version: "0.1.0", environment: "development" },
     database: { status: "ok", latency_ms: 2.4, migration_revision: "0001", detail: null },
     checked_at: "2026-10-22T12:00:00Z",
     ...overrides,

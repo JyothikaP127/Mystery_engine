@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 
+import { useDocumentTitle } from "../../app/DocumentTitle";
 import { listPuzzles, type PuzzleList } from "../../api/arena";
 import { ApiError } from "../../api/http";
 import { DifficultyBadge, typeLabel } from "./labels";
@@ -10,6 +11,7 @@ type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: 
 export function ArenaPage() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  useDocumentTitle("Logic Puzzle Arena");
 
   useEffect(() => {
     const controller = new AbortController();

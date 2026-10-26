@@ -15,7 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-const NETWORK_MESSAGE = "The Mystery Engine API could not be reached. Check that the backend server is running.";
+const NETWORK_MESSAGE = "The EnigmaVerse server could not be reached. Check your connection and try again.";
 
 interface ErrorBody {
   error?: { code?: string; message?: string; details?: unknown };

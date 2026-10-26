@@ -135,7 +135,7 @@ describe("Account settings", () => {
     await user.type(screen.getByLabelText(/to confirm/), "delete my account");
     expect(confirm).toBeEnabled();
     await user.click(confirm);
-    expect(await screen.findByRole("heading", { level: 1, name: "Mystery Engine" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "EnigmaVerse" })).toBeInTheDocument();
     expect(requests.find((r) => r.url === "/api/account/delete")!.body).toEqual({
       password: "correct horse battery",
       confirm: "delete my account",

@@ -1,6 +1,6 @@
 /** Shared button styles for the investigation screens. */
 const base =
-  "rounded-sm border px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex min-h-10 items-center justify-center rounded-sm border px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass disabled:cursor-not-allowed disabled:opacity-40";
 
 export const primaryButton = `${base} border-brass bg-brass text-ink hover:bg-brass/90`;
 export const secondaryButton = `${base} border-brass/60 text-brass hover:bg-brass hover:text-ink disabled:hover:bg-transparent disabled:hover:text-brass`;

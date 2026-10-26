@@ -1,4 +1,4 @@
-# Mystery Engine solver
+# EnigmaVerse solver
 
 `backend/solver/` is a standalone Python package. It validates logic puzzles, solves them with constraint propagation and backtracking, counts solutions up to a limit, verifies every solution independently, and records a deduction trace that hints can use.
 

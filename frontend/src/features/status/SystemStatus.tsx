@@ -71,7 +71,7 @@ export function SystemStatus() {
     <section
       aria-labelledby="system-status-heading"
       aria-busy={loading}
-      className="relative rounded-sm border border-paper/15 bg-ink-raised/80 p-5 shadow-[0_1px_0_0_rgba(243,237,225,0.06)_inset] sm:p-6"
+      className="relative rounded-sm border border-paper/15 bg-ink-raised/80 p-5 shadow-[0_1px_0_0_rgba(237,231,218,0.06)_inset] sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

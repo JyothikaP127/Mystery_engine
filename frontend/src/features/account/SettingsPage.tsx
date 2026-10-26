@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { DocumentTitle } from "../../app/DocumentTitle";
 import { changePassword, DELETE_PHRASE, deleteAccount, revokeOtherSessions, updateProfile } from "../../api/auth";
 import { ApiError, fieldErrors } from "../../api/http";
 import { primaryButton, quietButton, secondaryButton } from "../../components/buttons";
@@ -33,6 +34,7 @@ function Done({ message }: { message: string | null }) {
 export function SettingsPage() {
   return (
     <RequireSignIn>
+      <DocumentTitle title="Settings" />
       <div className="mx-auto max-w-2xl space-y-6 px-4 py-10 sm:px-6">
         <div>
           <Link to="/account" className="font-mono text-xs uppercase tracking-[0.18em] text-paper-muted hover:text-brass">

@@ -1,6 +1,6 @@
-# Detective Mysteries
+# Detective Cases
 
-Detective Mysteries are original fictional cases. Players study suspects, evidence, a timeline, and relationships, then accuse. Like the Arena, every case is decided by the existing constraint solver: a case is published only if its formal logic has exactly one solution, accusations are checked on the server, and hints are the solver's own forced deductions.
+Detective Cases (called Detective Mysteries before the EnigmaVerse rebrand; the file name and code keep that name) are original fictional cases. Players study suspects, evidence, a timeline, and relationships, then accuse. Like the Arena, every case is decided by the existing constraint solver: a case is published only if its formal logic has exactly one solution, accusations are checked on the server, and hints are the solver's own forced deductions.
 
 ## 1. How a case is modelled
 

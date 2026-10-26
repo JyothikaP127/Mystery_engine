@@ -65,6 +65,7 @@ def test_registration_creates_an_account_signs_in_and_stores_only_a_hash(browser
     ({"email": "a" * 250 + "@example.test"}, "email"),
     ({"password": "short1"}, "password"),
     ({"password": "password123"}, "password"),
+    ({"password": "EnigmaVerse"}, "password"),  # the site's own name
     ({"password": "aaaaaaaaaaaa"}, "password"),
     ({"password": "x" * 129}, "password"),
     ({"display_name": "   "}, "display_name"),

@@ -189,7 +189,7 @@ describe("Sign out", () => {
     await waitFor(() => expect(within(accountNav()).getByRole("link", { name: "Sign in" })).toBeInTheDocument());
     const logout = requests.find((r) => r.url === "/api/auth/logout")!;
     expect(logout.headers["X-CSRF-Token"]).toBe(CSRF);
-    expect(await screen.findByRole("heading", { level: 1, name: "Mystery Engine" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "EnigmaVerse" })).toBeInTheDocument();
   });
 
   it("shows a different user only their own data on a shared browser", async () => {

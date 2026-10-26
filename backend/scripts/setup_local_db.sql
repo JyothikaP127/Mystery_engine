@@ -1,4 +1,4 @@
--- Mystery Engine: one-time local PostgreSQL setup.
+-- EnigmaVerse: one-time local PostgreSQL setup.
 --
 -- Run from the backend/ folder as the PostgreSQL admin user:
 --     psql -h localhost -U postgres -d postgres -f scripts/setup_local_db.sql

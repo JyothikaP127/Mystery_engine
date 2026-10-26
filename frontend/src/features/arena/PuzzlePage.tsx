@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
+import { useDocumentTitle } from "../../app/DocumentTitle";
 import { checkAnswer, getPuzzle, requestHint, type HintResult, type PuzzleDetail } from "../../api/arena";
 import { ApiError } from "../../api/http";
 import { getArenaProgress, restartArenaProgress, saveArenaProgress, type ArenaProgressOut } from "../../api/progress";
@@ -39,6 +40,7 @@ export function PuzzlePage() {
   const { slug = "" } = useParams();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  useDocumentTitle(state.kind === "ready" ? state.puzzle.title : "Logic Puzzle Arena");
 
   useEffect(() => {
     const controller = new AbortController();

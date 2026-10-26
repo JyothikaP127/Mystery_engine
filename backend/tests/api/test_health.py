@@ -33,7 +33,7 @@ def test_health_ok_when_database_connected():
     assert response.headers["cache-control"] == "no-store"
     body = response.json()
     assert body["status"] == "ok"
-    assert body["app"] == {"name": "Mystery Engine", "version": "0.1.0", "environment": "test"}
+    assert body["app"] == {"name": "EnigmaVerse", "version": "0.1.0", "environment": "test"}
     assert body["database"]["status"] == "ok"
     assert body["database"]["migration_revision"] == "0001"
     assert body["database"]["latency_ms"] >= 0

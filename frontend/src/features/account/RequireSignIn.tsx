@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
+import { DocumentTitle } from "../../app/DocumentTitle";
 import { secondaryButton } from "../../components/buttons";
 import { useAuth } from "../auth/AuthProvider";
 
@@ -30,6 +31,7 @@ export function RequireSignIn({
     const next = encodeURIComponent(location.pathname);
     return (
       <div className="mx-auto max-w-md px-4 py-10 sm:px-6">
+        <DocumentTitle title="Sign in" />
         <h1 className="font-display text-3xl text-paper">{title}</h1>
         <p className="mt-3 text-paper-muted">
           {expired ? "Your session ended. " : ""}

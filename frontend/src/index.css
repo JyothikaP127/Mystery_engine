@@ -1,14 +1,16 @@
 @import "tailwindcss";
 
-/* Mystery Engine visual identity: ink-dark case files, aged paper text,
-   brass accents, and an evidence-red warning colour. System fonts only, so
-   the app works offline and loads no third-party resources. */
+/* EnigmaVerse visual identity: midnight-navy surfaces ("ink"), warm paper
+   text, gold accents ("brass"), and an evidence-red warning colour. The token
+   names predate the rebrand and are kept so every component follows the new
+   palette. System fonts only, so the app works offline and loads no
+   third-party resources. */
 @theme {
-  --color-ink: #0e1217;
-  --color-ink-raised: #151b22;
-  --color-paper: #efe8da;
-  --color-paper-muted: #a49d8f;
-  --color-brass: #d1a94a;
+  --color-ink: #0b1020;
+  --color-ink-raised: #131b2e;
+  --color-paper: #ede7da;
+  --color-paper-muted: #a9a59c;
+  --color-brass: #d9b45a;
   --color-evidence: #e0705c;
   --color-verdigris: #7cc29a;
 
@@ -26,14 +28,23 @@
   body {
     min-height: 100dvh;
     background-color: var(--color-ink);
-    /* Faint grid, like graph paper on an investigator's desk. */
+    /* A faint gold glow at the top over a faint grid, like graph paper on an
+       investigator's desk. */
     background-image:
-      linear-gradient(rgba(239, 232, 218, 0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(239, 232, 218, 0.025) 1px, transparent 1px);
-    background-size: 32px 32px;
+      radial-gradient(ellipse 80% 420px at 50% -120px, rgba(217, 180, 90, 0.09), transparent),
+      linear-gradient(rgba(237, 231, 218, 0.022) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(237, 231, 218, 0.022) 1px, transparent 1px);
+    background-size: 100% 100%, 32px 32px, 32px 32px;
+    background-repeat: no-repeat, repeat, repeat;
     color: var(--color-paper);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* A visible keyboard focus ring for anything that does not style its own. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-brass);
+    outline-offset: 2px;
   }
 
   ::selection {

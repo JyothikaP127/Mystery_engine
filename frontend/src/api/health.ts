@@ -21,7 +21,7 @@ export type HealthResult =
   | { kind: "unreachable"; message: string };
 
 export const UNREACHABLE_MESSAGE =
-  "The Mystery Engine API could not be reached. Check that the backend server is running.";
+  "The EnigmaVerse server could not be reached. Check your connection and try again.";
 
 const TIMEOUT_MS = 8000;
 

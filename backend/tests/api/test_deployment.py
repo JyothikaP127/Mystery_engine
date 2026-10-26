@@ -10,9 +10,11 @@ from tests.conftest import make_settings
 @pytest.fixture
 def dist(tmp_path):
     (tmp_path / "assets").mkdir()
-    (tmp_path / "index.html").write_text("<!doctype html><title>Mystery Engine</title>", encoding="utf-8")
+    (tmp_path / "index.html").write_text("<!doctype html><title>EnigmaVerse</title>", encoding="utf-8")
     (tmp_path / "assets" / "index-abc123.js").write_text("console.log(1)", encoding="utf-8")
     (tmp_path / "favicon.svg").write_text("<svg/>", encoding="utf-8")
+    (tmp_path / "manifest.webmanifest").write_text('{"name": "EnigmaVerse"}', encoding="utf-8")
+    (tmp_path / "icon-192.png").write_bytes(b"png")
     (tmp_path.parent / "secret.txt").write_text("outside dist", encoding="utf-8")
     return tmp_path
 
@@ -35,7 +37,7 @@ def test_hsts_only_in_production():
 def test_serves_the_built_frontend_on_one_origin(dist):
     with TestClient(create_app(make_settings(frontend_dist=str(dist)))) as c:
         home = c.get("/")
-        assert home.status_code == 200 and "Mystery Engine" in home.text
+        assert home.status_code == 200 and "EnigmaVerse" in home.text
         assert home.headers["cache-control"] == "no-cache"
         deep = c.get("/arena/garden-party")  # client-side route survives a reload
         assert deep.status_code == 200 and deep.text == home.text
@@ -45,6 +47,10 @@ def test_serves_the_built_frontend_on_one_origin(dist):
         assert asset.headers["content-type"].startswith("text/javascript")
         assert c.get("/favicon.svg").headers["content-type"].startswith("image/svg+xml")
         assert c.get("/favicon.svg").text == "<svg/>"
+        manifest = c.get("/manifest.webmanifest")
+        assert manifest.headers["content-type"].startswith("application/manifest+json")
+        assert manifest.json()["name"] == "EnigmaVerse"
+        assert c.get("/icon-192.png").headers["content-type"] == "image/png"
         assert c.get("/api/auth/session").json()["authenticated"] is False  # the API still wins
         unknown = c.get("/api/no-such-thing")
         assert unknown.status_code == 404 and unknown.json()["error"]["code"] == "not_found"

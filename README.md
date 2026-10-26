@@ -1,11 +1,15 @@
-# Mystery Engine
+# EnigmaVerse
 
-Mystery Engine is a web platform for logic puzzles and detective mysteries. Every puzzle and case is backed by a constraint solver, so answers and hints come from verified deductions, not guesses.
+![EnigmaVerse: Think deeper. Follow the clues. Solve the impossible.](frontend/public/og-image.png)
 
-It will have three connected experiences:
+**Think deeper. Follow the clues. Solve the impossible.**
+
+EnigmaVerse is a platform where you solve logic puzzles, investigate detective mysteries, and create and publish your own puzzles. Every puzzle and case is backed by a constraint solver, so answers and hints come from verified deductions, not guesses. (The project was called Mystery Engine until October 2026; see [Brand](#brand) for the identifiers that keep the old name.)
+
+It has three connected experiences:
 
 - **Logic Puzzle Arena:** grid, ordering, and truth-and-lie puzzles with notes, answer checking, and hints.
-- **Detective Mysteries:** original fictional cases with suspects, evidence, timelines, and a final accusation.
+- **Detective Cases:** original fictional cases with suspects, evidence, timelines, and a final accusation.
 - **Mystery Lab:** create puzzles, check them for contradictions, and confirm they have exactly one solution.
 
 > **Status: after Phase 7.** All three experiences and accounts are in place and verified end to end in a real browser. The project owner has deployed the production configuration (one container, one origin) on Render; the Mystery Lab stays off there until `LAB_ENABLED=true` is set deliberately. See [`docs/deployment.md`](docs/deployment.md).
@@ -13,6 +17,13 @@ It will have three connected experiences:
 ---
 
 ## What works now
+
+### Rebrand: EnigmaVerse
+
+- **Name and words** live in `frontend/src/app/brand.ts` (name, tagline, description). Every page sets its browser-tab title as "<page> · EnigmaVerse" (`app/DocumentTitle.tsx`); `index.html` repeats the home title and description for the first paint and link previews, and a test keeps the two in step.
+- **Mark:** a magnifying lens over a small labyrinth with a gold clue at its centre (`components/Logo.tsx`), beside the "ENIGMAVERSE" wordmark. The same drawing on a navy tile is `public/favicon.svg`.
+- **Palette:** midnight navy surfaces, warm paper text, and gold accents, set once as theme tokens in `src/index.css` (the token names `ink`, `paper`, and `brass` predate the rebrand).
+- **Home page:** the tagline, the three experiences as cards (the Mystery Lab card appears only when the server has the Lab switched on), and the existing featured puzzles and cases.
 
 ### After Phase 7: content discovery, a signed-in Lab, more content
 
@@ -121,6 +132,25 @@ It will have three connected experiences:
   - It shows the live backend and database status, with loading, healthy, degraded, and unreachable states and a "Check again" button.
 - **Tests:** pytest for the backend and Vitest with Testing Library for the frontend.
 - **GitHub Actions CI** that runs both test suites against a throwaway PostgreSQL container and builds the frontend.
+
+## Brand
+
+| Asset | Where | Notes |
+|---|---|---|
+| Name, tagline, description | `frontend/src/app/brand.ts` | Repeated in `frontend/index.html` (checked by `src/app/brand.test.tsx`). |
+| Mark and wordmark | `frontend/src/components/Logo.tsx` | The lens and clue are gold; the labyrinth takes the text colour, so it works on light or dark backgrounds. |
+| Favicon | `frontend/public/favicon.svg` | The mark on a navy tile. |
+| App icons, link-preview card | `frontend/public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `og-image.png` | Generated from the favicon: `node scripts/render-brand-assets.mjs` in `frontend/` (uses the Playwright Chromium the e2e tests install). |
+| Web app manifest | `frontend/public/manifest.webmanifest` | Served as `application/manifest+json`. |
+
+The link-preview tags in `index.html` name the live site (`https://mystery-engine-3bwh.onrender.com/`) because crawlers need absolute URLs; change them if the site moves.
+
+**Identifiers that keep the old name, on purpose.** Renaming any of these would break something users or operators rely on, and none is shown in the interface:
+
+- browser storage keys (`mystery-engine:arena:…`, `mystery-engine:case:…`, `mystery-engine:lab:drafts`): renaming them would lose anonymous players' saved progress and Lab edit keys;
+- the CSRF key label (`mystery-engine:csrf:v1`): renaming it would invalidate every signed-in session's CSRF token;
+- the `mystery_session` cookie, database and role names (`mystery_engine`, `mystery_engine_test`, `mystery_engine_app`), and the applied migration's schema marker;
+- package names (`mystery-engine-frontend`, `mystery-engine-backend`), the Render service name and URL (`mystery-engine`), and the repository name.
 
 ## Architecture
 
@@ -440,4 +470,4 @@ Planned but **not yet implemented**:
 - **Email-based features:** password reset and email verification, once an email provider is chosen.
 - **Going live:** needs a hosting account, a production PostgreSQL database, and the public origin. The steps are in [`docs/deployment.md`](docs/deployment.md#what-is-needed-to-go-live).
 
-Phases 1–7 (foundation, solver, Logic Puzzle Arena, Detective Mysteries, Mystery Lab, accounts and saved progress, end-to-end tests and security review) are done. The application is **not deployed**, and AI features do not exist.
+Phases 1–7 (foundation, solver, Logic Puzzle Arena, Detective Cases, Mystery Lab, accounts and saved progress, end-to-end tests and security review) are done. The application is **not deployed**, and AI features do not exist.

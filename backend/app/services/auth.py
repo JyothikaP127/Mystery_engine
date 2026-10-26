@@ -55,7 +55,7 @@ COMMON_PASSWORDS = frozenset({
     "password", "password1", "password12", "password123", "password1234", "passw0rd12", "1234567890",
     "12345678910", "0987654321", "1111111111", "qwertyuiop", "qwerty1234", "qwerty123456", "1q2w3e4r5t",
     "letmein123", "iloveyou12", "welcome123", "abc1234567", "admin12345", "changeme123", "mysteryengine",
-    "mystery-engine", "detective1", "sherlock123",
+    "mystery-engine", "enigmaverse", "enigma-verse", "detective1", "sherlock123",
 })
 
 

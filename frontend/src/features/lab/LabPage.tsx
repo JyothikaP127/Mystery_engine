@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { useDocumentTitle } from "../../app/DocumentTitle";
 import type { PuzzleSummary } from "../../api/arena";
 import { ApiError } from "../../api/http";
 import {
@@ -30,6 +31,7 @@ export function LabPage() {
   const auth = useAuth();
   const { labRequiresAccount } = useFeatures();
   const signedIn = auth.status === "authenticated";
+  useDocumentTitle("Mystery Lab");
   const [claiming, setClaiming] = useState<string | null>(null);
   const [list, setList] = useState<ListState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);

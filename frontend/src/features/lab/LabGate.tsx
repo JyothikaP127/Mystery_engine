@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { DocumentTitle } from "../../app/DocumentTitle";
 import { RequireSignIn } from "../account/RequireSignIn";
 import { useFeatures } from "../flags/FeaturesProvider";
 
@@ -25,12 +26,14 @@ export function LabGate({ children }: { children: ReactNode }) {
   if (lab === "loading") {
     return (
       <p role="status" className="mx-auto max-w-5xl px-4 py-20 text-paper-muted sm:px-6">
+        <DocumentTitle title="Mystery Lab" />
         Checking whether the Mystery Lab is available…
       </p>
     );
   }
   return (
     <div className="mx-auto max-w-5xl px-4 py-20 sm:px-6">
+      <DocumentTitle title="Mystery Lab" />
       <p className="font-mono text-xs uppercase tracking-[0.24em] text-brass">Mystery Lab</p>
       <h1 className="mt-3 font-display text-4xl text-paper">The Mystery Lab isn't available on this site.</h1>
       <p className="mt-4 max-w-prose text-paper-muted">

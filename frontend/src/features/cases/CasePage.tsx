@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
+import { useDocumentTitle } from "../../app/DocumentTitle";
 import { accuse, getCase, requestCaseHint, type CaseDetail, type CaseHintResult } from "../../api/cases";
 import { ApiError } from "../../api/http";
 import { getCaseProgress, restartCaseProgress, saveCaseProgress, type CaseProgressOut } from "../../api/progress";
@@ -30,6 +31,7 @@ export function CasePage() {
   const { slug = "" } = useParams();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  useDocumentTitle(state.kind === "ready" ? state.detail.title : "Detective Cases");
 
   useEffect(() => {
     const controller = new AbortController();

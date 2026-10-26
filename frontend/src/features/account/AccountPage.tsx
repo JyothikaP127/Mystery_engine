@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { useDocumentTitle } from "../../app/DocumentTitle";
 import { ApiError } from "../../api/http";
 import { getDashboard, type Dashboard, type ProgressItem } from "../../api/progress";
 import { quietButton, secondaryButton } from "../../components/buttons";
@@ -28,6 +29,7 @@ function AccountOverview() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  useDocumentTitle("Your account");
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {

@@ -4,36 +4,104 @@ import { Link } from "react-router";
 import { listPuzzles, type PuzzleSummary } from "../api/arena";
 import { listCases, type CaseSummary } from "../api/cases";
 import { ApiError } from "../api/http";
-import { secondaryButton } from "../components/buttons";
+import { BRAND } from "../app/brand";
+import { useDocumentTitle } from "../app/DocumentTitle";
+import { primaryButton, secondaryButton } from "../components/buttons";
+import { Wordmark } from "../components/Logo";
 import { DifficultyBadge, typeLabel } from "../features/arena/labels";
 import { useFeatures } from "../features/flags/FeaturesProvider";
 import { pickFeatured } from "./featured";
 
 const FEATURED_COUNT = 3;
 
-const experiences: { code: string; title: string; body: string; href: string; linkLabel: string }[] = [
+type Experience = { mode: string; title: string; body: string; href: string; linkLabel: string; icon: ReactNode };
+
+const iconProps = {
+  viewBox: "0 0 24 24",
+  className: "h-6 w-6",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.5,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
+
+const experiences: Experience[] = [
   {
-    code: "A",
+    mode: "Solve",
     title: "Logic Puzzle Arena",
-    body: "Grid, ordering, and truth-and-lie puzzles with notes, answer checks, and hints drawn from real deductions.",
+    body: "Challenge your reasoning, uncover patterns, and solve logic puzzles.",
     href: "/arena",
     linkLabel: "Open the Arena →",
+    // A logic grid with one deduced cell.
+    icon: (
+      <svg {...iconProps}>
+        <rect x="3.5" y="3.5" width="17" height="17" rx="1.5" />
+        <path d="M9.17 3.5v17M14.83 3.5v17M3.5 9.17h17M3.5 14.83h17" opacity="0.55" />
+        <rect x="9.9" y="9.9" width="4.2" height="4.2" fill="currentColor" stroke="none" />
+      </svg>
+    ),
   },
   {
-    code: "B",
-    title: "Detective Mysteries",
-    body: "Original cases with suspects, alibis, evidence, and timelines, where every accusation is checked against the facts.",
+    mode: "Investigate",
+    title: "Detective Cases",
+    body: "Investigate evidence, connect clues, and discover what really happened.",
     href: "/cases",
     linkLabel: "Open the case files →",
+    // Three clues joined by a thread.
+    icon: (
+      <svg {...iconProps}>
+        <path d="M6 7l6 10 6-8" opacity="0.55" />
+        <circle cx="6" cy="7" r="2.25" />
+        <circle cx="12" cy="17" r="2.25" />
+        <circle cx="18" cy="9" r="2.25" fill="currentColor" />
+      </svg>
+    ),
   },
   {
-    code: "C",
+    mode: "Create",
     title: "Mystery Lab",
-    body: "Write your own puzzles, check them for contradictions, and confirm that there is exactly one solution.",
+    body: "Create, test, and publish your own puzzles and challenges.",
     href: "/lab",
     linkLabel: "Open the Lab →",
+    // A flask, for the laboratory.
+    icon: (
+      <svg {...iconProps}>
+        <path d="M9.5 3.5h5M10.5 3.5v5.2L5.2 18.3A1.5 1.5 0 0 0 6.5 20.5h11a1.5 1.5 0 0 0 1.3-2.2l-5.3-9.6V3.5" />
+        <path d="M7.6 14.5h8.8" opacity="0.55" />
+      </svg>
+    ),
   },
 ];
+
+/** The large mark beside the hero: a lens over a maze, with the route to a clue marked in gold. */
+function HeroEmblem() {
+  return (
+    <svg viewBox="0 0 240 240" className="h-full w-full" fill="none" aria-hidden="true">
+      <defs>
+        <clipPath id="hero-lens">
+          <circle cx="104" cy="104" r="74" />
+        </clipPath>
+        <radialGradient id="hero-glow">
+          <stop offset="0" stopColor="#d9b45a" stopOpacity="0.16" />
+          <stop offset="1" stopColor="#d9b45a" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="104" cy="104" r="104" fill="url(#hero-glow)" />
+      <g clipPath="url(#hero-lens)" className="stroke-paper/25" strokeWidth="3" strokeLinecap="round">
+        <path d="M24 48h96M144 48v48M48 72h48v24M120 72h48M72 96v48h24M24 120h24M120 96v24h48M48 144v24h48M120 144h24v48M168 120v48M72 192h24" />
+      </g>
+      <g clipPath="url(#hero-lens)" className="stroke-brass" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="2 7">
+        <path d="M30 60h102v24H60v24h24v24h48v24H108" />
+      </g>
+      <circle cx="108" cy="156" r="6" className="fill-brass" />
+      <circle cx="104" cy="104" r="74" className="stroke-brass" strokeWidth="7" />
+      <circle cx="104" cy="104" r="84" className="stroke-brass/25" strokeWidth="1" />
+      <path d="M160 160l50 50" className="stroke-brass" strokeWidth="16" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 type ListState<T> = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; items: T[]; total: number };
 
@@ -137,7 +205,7 @@ function FeaturedSection<T>({
 }
 
 const cardClass =
-  "flex h-full flex-col rounded-sm border border-paper/10 bg-ink-raised/60 p-5 shadow-[0_1px_0_0_rgba(243,237,225,0.06)_inset] transition hover:border-brass/40";
+  "flex h-full flex-col rounded-sm border border-paper/10 bg-ink-raised/60 p-5 shadow-[0_1px_0_0_rgba(237,231,218,0.06)_inset] transition hover:border-brass/40";
 const cardLink =
   "mt-auto inline-block pt-4 font-mono text-[0.7rem] uppercase tracking-wider text-brass underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brass";
 
@@ -188,41 +256,60 @@ export function HomePage() {
   const shown = experiences.filter((e) => e.href !== "/lab" || lab === "on");
   const puzzles = useList<PuzzleSummary>(listPuzzles, "The featured puzzles could not be loaded.");
   const cases = useList<CaseSummary>(listCases, "The featured cases could not be loaded.");
+  useDocumentTitle();
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-      <div className="max-w-3xl">
-        <p className="font-mono text-xs uppercase tracking-[0.24em] text-brass">Logic · Evidence · Deduction</p>
-        <h1 className="mt-3 font-display text-4xl leading-tight text-paper sm:text-5xl">Mystery Engine</h1>
-        <p className="mt-4 max-w-prose text-base leading-relaxed text-paper-muted sm:text-lg">
-          A home for logic puzzles and detective cases where every clue counts and every solution is proven, not
-          assumed.
-        </p>
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-16">
+      <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="max-w-3xl">
+          <p className="font-mono text-xs uppercase tracking-[0.24em] text-brass">Logic · Evidence · Invention</p>
+          <h1 className="mt-4">
+            <Wordmark className="text-4xl leading-none tracking-[0.06em] text-paper sm:text-6xl" />
+          </h1>
+          <p className="mt-5 font-display text-xl italic leading-snug text-paper sm:text-2xl">{BRAND.tagline}</p>
+          <p className="mt-4 max-w-prose text-base leading-relaxed text-paper-muted sm:text-lg">
+            Solve logic puzzles and investigate detective mysteries
+            {lab === "on" ? ", then create and publish puzzles of your own" : ""}. Every puzzle and case is checked by a
+            solver, so every solution is proven, not assumed.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link to="/arena" className={primaryButton}>
+              Enter the Arena
+            </Link>
+            <Link to="/cases" className={secondaryButton}>
+              Investigate a case
+            </Link>
+          </div>
+        </div>
+        <div className="hidden h-68 w-68 lg:block">
+          <HeroEmblem />
+        </div>
       </div>
 
-      <h2 className="mt-10 font-mono text-xs uppercase tracking-[0.2em] text-paper-muted">Experiences</h2>
-      <ul className={`mt-3 grid gap-3 sm:grid-cols-2 ${shown.length > 2 ? "lg:grid-cols-3" : ""}`}>
-        {shown.map((e) => (
-          <li key={e.code} className="flex gap-4 rounded-sm border border-paper/10 bg-ink-raised/50 p-4">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-brass/40 font-display text-lg text-brass"
-            >
-              {e.code}
-            </span>
-            <div className="min-w-0">
-              <h3 className="font-display text-lg text-paper">{e.title}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-paper-muted">{e.body}</p>
-              <Link
-                to={e.href}
-                className="mt-2 inline-block font-mono text-[0.65rem] uppercase tracking-wider text-brass underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brass"
-              >
-                {e.linkLabel}
-              </Link>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <section aria-labelledby="paths-heading" className="mt-14">
+        <h2 id="paths-heading" className="font-mono text-xs uppercase tracking-[0.2em] text-paper-muted">
+          {shown.length === 3 ? "Three ways in" : "Two ways in"}
+        </h2>
+        <ul className={`mt-4 grid gap-4 sm:grid-cols-2 ${shown.length > 2 ? "lg:grid-cols-3" : ""}`}>
+          {shown.map((e) => (
+            <li key={e.href}>
+              <article className="flex h-full flex-col rounded-sm border border-paper/10 bg-ink-raised/60 p-5 transition hover:border-brass/45 motion-safe:hover:-translate-y-0.5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-sm border border-brass/35 bg-brass/5 text-brass">
+                    {e.icon}
+                  </span>
+                  <span className="font-mono text-[0.65rem] uppercase tracking-[0.2em] text-paper-muted">{e.mode}</span>
+                </div>
+                <h3 className="mt-4 font-display text-xl text-paper">{e.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-paper-muted">{e.body}</p>
+                <Link to={e.href} className={cardLink}>
+                  {e.linkLabel}
+                </Link>
+              </article>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <FeaturedSection
         id="featured-puzzles-heading"
